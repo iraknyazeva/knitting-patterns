@@ -2,6 +2,11 @@ from django.db import models
 from django.contrib.auth.models import User
 from django.core.validators import MinValueValidator, MaxValueValidator
 
+import random
+import string
+from django.utils import timezone
+from datetime import timedelta
+
 class Symbol(models.Model):
     name = models.CharField('Название', max_length=100)
     code = models.CharField('Код (для сетки)', max_length=20, unique=True)
@@ -110,3 +115,19 @@ class Profile(models.Model):
 
     def __str__(self):
         return self.user.username
+
+class EmailVerification(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='email_verifications')
+    code = models.CharField('Код', max_length=6)
+    created_at = models.DateTimeField(auto_now_add=True)
+    is_used = models.BooleanField(default=False)
+
+    def is_expired(self):
+        return timezone.now() > self.created_at + timedelta(minutes=15)
+
+    def __str__(self):
+        return f'{self.user.username} — {self.code}'
+
+    @staticmethod
+    def generate_code():
+        return ''.join(random.choices(string.digits, k=6))

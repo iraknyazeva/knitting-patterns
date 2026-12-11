@@ -1,3 +1,89 @@
-from django.shortcuts import render
+from django.shortcuts import render, redirect
+from django.contrib.auth import login
+from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib import messages
+from django.urls import reverse_lazy
+from django.core.mail import send_mail
+from django.conf import settings
+from .forms import RegisterForm, ConfirmEmailForm
+from .models import EmailVerification
 
-# Create your views here.
+def home(request):
+    return render(request, 'patterns/home.html')
+
+class CustomLoginView(LoginView):
+    template_name = 'patterns/accounts/login.html'
+    redirect_authenticated_user = True
+
+class CustomLogoutView(LogoutView):
+    next_page = reverse_lazy('home')
+    http_method_names = ['get', 'post', 'options']
+
+def register(request):
+    if request.user.is_authenticated:
+        return redirect('home')
+
+    if request.method == 'POST':
+        form = RegisterForm(request.POST)
+        if form.is_valid():
+            user = form.save(commit=False)
+            user.is_active = False  # пока не подтвердит email
+            user.save()
+
+            code = EmailVerification.generate_code()
+            EmailVerification.objects.create(user=user, code=code)
+
+            # Отправка кода (в консоль)
+            send_mail(
+                subject='Код подтверждения — Knitting Patterns',
+                message=f'Ваш код подтверждения: {code}\n\nКод действителен 15 минут.',
+                from_email=settings.DEFAULT_FROM_EMAIL or 'noreply@knitting.local',
+                recipient_list=[user.email],
+                fail_silently=False,
+            )
+
+            request.session['verification_user_id'] = user.id
+            messages.success(request, 'Код отправлен на вашу почту')
+            return redirect('confirm_email')
+    else:
+        form = RegisterForm()
+
+    return render(request, 'patterns/accounts/register.html', {'form': form})
+
+def confirm_email(request):
+    user_id = request.session.get('verification_user_id')
+    if not user_id:
+        messages.error(request, 'Сессия подтверждения истекла. Зарегистрируйтесь заново.')
+        return redirect('register')
+
+    if request.method == 'POST':
+        form = ConfirmEmailForm(request.POST)
+        if form.is_valid():
+            code = form.cleaned_data['code']
+            try:
+                verification = EmailVerification.objects.get(
+                    user_id=user_id,
+                    code=code,
+                    is_used=False
+                )
+                if verification.is_expired():
+                    messages.error(request, 'Код истёк. Зарегистрируйтесь заново.')
+                    return redirect('register')
+
+                verification.is_used = True
+                verification.save()
+
+                user = verification.user
+                user.is_active = True
+                user.save()
+
+                login(request, user)
+                del request.session['verification_user_id']
+                messages.success(request, 'Email подтверждён! Добро пожаловать.')
+                return redirect('home')
+            except EmailVerification.DoesNotExist:
+                messages.error(request, 'Неверный код.')
+    else:
+        form = ConfirmEmailForm()
+
+    return render(request, 'patterns/accounts/confirm_email.html', {'form': form})

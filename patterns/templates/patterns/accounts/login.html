@@ -1,0 +1,15 @@
+{% extends 'patterns/base.html' %}
+
+{% block title %}Вход{% endblock %}
+
+{% block content %}
+    <div class="card" style="max-width: 400px; margin: 2rem auto;">
+        <h1>Вход</h1>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit" class="btn">Войти</button>
+        </form>
+        <p style="margin-top: 1rem;">Нет аккаунта? <a href="{% url 'register' %}">Зарегистрироваться</a></p>
+    </div>
+{% endblock %}

@@ -1,0 +1,24 @@
+from django import forms
+from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
+from django.contrib.auth.models import User
+
+class RegisterForm(UserCreationForm):
+    email = forms.EmailField(required=True, label='Email')
+
+    class Meta:
+        model = User
+        fields = ('username', 'email', 'password1', 'password2')
+
+    def clean_email(self):
+        email = self.cleaned_data.get('email')
+        if User.objects.filter(email=email).exists():
+            raise forms.ValidationError('Пользователь с таким email уже существует.')
+        return email
+
+class ConfirmEmailForm(forms.Form):
+    code = forms.CharField(
+        label='Код подтверждения',
+        max_length=6,
+        min_length=6,
+        widget=forms.TextInput(attrs={'placeholder': '6 цифр', 'autocomplete': 'off'})
+    )

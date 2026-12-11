@@ -1,3 +1,17 @@
+:root {
+    --bg: #f7f3ee;
+    --bg-card: #ffffff;
+    --text: #3e3a36;
+    --text-muted: #7a736c;
+    --primary: #8b7355;       /* тёплый коричневый */
+    --primary-hover: #6f5b44;
+    --accent: #a3b18a;        /* мягкий шалфейный */
+    --accent-hover: #8a9a72;
+    --border: #e6dfd6;
+    --header-bg: #5c5346;
+    --header-text: #f7f3ee;
+}
+
 * {
     box-sizing: border-box;
     margin: 0;
@@ -7,8 +21,8 @@
 body {
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     line-height: 1.6;
-    color: #333;
-    background: #f8f9fa;
+    color: var(--text);
+    background: var(--bg);
     min-height: 100vh;
     display: flex;
     flex-direction: column;
@@ -22,9 +36,10 @@ body {
 }
 
 header {
-    background: #2c3e50;
-    color: white;
+    background: var(--header-bg);
+    color: var(--header-text);
     padding: 1rem 0;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
 }
 
 header .container {
@@ -34,20 +49,23 @@ header .container {
 }
 
 .logo a {
-    color: white;
+    color: var(--header-text);
     text-decoration: none;
     font-size: 1.4rem;
-    font-weight: bold;
+    font-weight: 600;
+    letter-spacing: 0.5px;
 }
 
 nav a {
-    color: white;
+    color: var(--header-text);
     text-decoration: none;
     margin-left: 1.5rem;
     font-size: 0.95rem;
+    opacity: 0.9;
 }
 
 nav a:hover {
+    opacity: 1;
     text-decoration: underline;
 }
 
@@ -62,58 +80,103 @@ main {
 
 .message {
     padding: 0.75rem 1rem;
-    border-radius: 4px;
+    border-radius: 6px;
     margin-bottom: 0.5rem;
 }
 
 .message.success {
-    background: #d4edda;
-    color: #155724;
+    background: #e8f0e3;
+    color: #3d5a3d;
+    border: 1px solid #c5d9bc;
 }
 
 .message.error, .message.danger {
-    background: #f8d7da;
-    color: #721c24;
+    background: #f8e6e6;
+    color: #7a3e3e;
+    border: 1px solid #e8c4c4;
 }
 
 .message.warning {
-    background: #fff3cd;
-    color: #856404;
+    background: #f8f0e0;
+    color: #7a623e;
+    border: 1px solid #e8d9bc;
 }
 
 footer {
-    background: #2c3e50;
-    color: white;
+    background: var(--header-bg);
+    color: var(--header-text);
     text-align: center;
     padding: 1.5rem 0;
     margin-top: auto;
     font-size: 0.9rem;
+    opacity: 0.95;
 }
 
-/* Вспомогательные классы (пригодятся дальше) */
 .btn {
     display: inline-block;
-    padding: 0.5rem 1rem;
-    background: #3498db;
+    padding: 0.55rem 1.2rem;
+    background: var(--primary);
     color: white;
     text-decoration: none;
-    border-radius: 4px;
+    border-radius: 6px;
     border: none;
     cursor: pointer;
+    font-size: 0.95rem;
+    transition: background 0.2s;
 }
 
 .btn:hover {
-    background: #2980b9;
+    background: var(--primary-hover);
 }
 
 .btn-secondary {
-    background: #95a5a6;
+    background: var(--accent);
+    color: #2f2f2f;
+}
+
+.btn-secondary:hover {
+    background: var(--accent-hover);
 }
 
 .card {
-    background: white;
-    border-radius: 8px;
-    padding: 1.5rem;
+    background: var(--bg-card);
+    border-radius: 10px;
+    padding: 1.8rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    border: 1px solid var(--border);
+}
+
+form p {
     margin-bottom: 1rem;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+form label {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-weight: 500;
+    color: var(--text);
+}
+
+form input[type="text"],
+form input[type="email"],
+form input[type="password"] {
+    width: 100%;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 1rem;
+    background: #faf8f5;
+}
+
+form input:focus {
+    outline: none;
+    border-color: var(--primary);
+    background: white;
+}
+
+.card h1 {
+    margin-bottom: 1rem;
+    color: var(--text);
+    font-weight: 600;
 }

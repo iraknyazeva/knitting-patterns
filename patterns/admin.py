@@ -1,6 +1,13 @@
 from django.contrib import admin
 from .models import Symbol, Pattern, Like, Rating, Follow, Profile
 
+from .models import Symbol, Pattern, Like, Rating, Follow, Profile, EmailVerification
+
+@admin.register(EmailVerification)
+class EmailVerificationAdmin(admin.ModelAdmin):
+    list_display = ('user', 'code', 'created_at', 'is_used')
+    list_filter = ('is_used', 'created_at')
+
 @admin.register(Symbol)
 class SymbolAdmin(admin.ModelAdmin):
     list_display = ('name', 'code', 'unicode_char', 'technique', 'is_active', 'order')

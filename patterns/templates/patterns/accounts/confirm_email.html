@@ -1,0 +1,15 @@
+{% extends 'patterns/base.html' %}
+
+{% block title %}Подтверждение email{% endblock %}
+
+{% block content %}
+    <div class="card" style="max-width: 400px; margin: 2rem auto;">
+        <h1>Подтверждение email</h1>
+        <p>Введите 6-значный код из письма.</p>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit" class="btn">Подтвердить</button>
+        </form>
+    </div>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends 'patterns/base.html' %}
+
+{% block title %}Главная — Схемы для вязания{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <h1>Добро пожаловать</h1>
+        <p>Сайт для создания и хранения схем вязания.</p>
+        {% if user.is_authenticated %}
+            <p>Вы вошли как <strong>{{ user.username }}</strong>.</p>
+        {% else %}
+            <p>
+                <a href="{% url 'register' %}" class="btn">Зарегистрироваться</a>
+                <a href="{% url 'login' %}" class="btn btn-secondary">Войти</a>
+            </p>
+        {% endif %}
+    </div>
+{% endblock %}
