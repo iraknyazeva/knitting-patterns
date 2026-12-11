@@ -12,6 +12,9 @@ from django.shortcuts import get_object_or_404
 from django.core.paginator import Paginator
 from .models import Pattern
 
+from django.contrib.auth.decorators import login_required
+from .forms import PatternForm
+
 def home(request):
     return render(request, 'patterns/home.html')
 
@@ -126,3 +129,41 @@ def pattern_detail(request, pk):
         'pattern': pattern,
     }
     return render(request, 'patterns/pattern_detail.html', context)
+
+@login_required
+def pattern_create(request):
+    if request.method == 'POST':
+        form = PatternForm(request.POST)
+        if form.is_valid():
+            pattern = form.save(commit=False)
+            pattern.author = request.user
+            pattern.save()
+            messages.success(request, 'Схема создана.')
+            return redirect('pattern_detail', pk=pattern.pk)
+    else:
+        form = PatternForm()
+    return render(request, 'patterns/pattern_form.html', {'form': form, 'title': 'Создать схему'})
+
+
+@login_required
+def pattern_edit(request, pk):
+    pattern = get_object_or_404(Pattern, pk=pk, author=request.user)
+    if request.method == 'POST':
+        form = PatternForm(request.POST, instance=pattern)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Схема обновлена.')
+            return redirect('pattern_detail', pk=pattern.pk)
+    else:
+        form = PatternForm(instance=pattern)
+    return render(request, 'patterns/pattern_form.html', {'form': form, 'title': 'Редактировать схему', 'pattern': pattern})
+
+
+@login_required
+def pattern_delete(request, pk):
+    pattern = get_object_or_404(Pattern, pk=pk, author=request.user)
+    if request.method == 'POST':
+        pattern.delete()
+        messages.success(request, 'Схема удалена.')
+        return redirect('home')
+    return render(request, 'patterns/pattern_confirm_delete.html', {'pattern': pattern})

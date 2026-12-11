@@ -32,5 +32,12 @@
         {% else %}
             <p style="margin-top: 1.5rem;"><a href="{% url 'login' %}">Войдите</a>, чтобы лайкать и скачивать схемы.</p>
         {% endif %}
+
+        {% if user.is_authenticated and user == pattern.author %}
+            <div style="margin-top: 1.5rem;">
+                <a href="{% url 'pattern_edit' pattern.pk %}" class="btn">Редактировать</a>
+                <a href="{% url 'pattern_delete' pattern.pk %}" class="btn btn-secondary" style="margin-left: 0.5rem;">Удалить</a>
+            </div>
+        {% endif %}
     </div>
 {% endblock %}

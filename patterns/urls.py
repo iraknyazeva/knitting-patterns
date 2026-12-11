@@ -10,4 +10,8 @@ urlpatterns = [
     path('logout/', views.CustomLogoutView.as_view(), name='logout'),
     path('register/', views.register, name='register'),
     path('confirm-email/', views.confirm_email, name='confirm_email'),
+    
+    path('patterns/create/', views.pattern_create, name='pattern_create'),
+    path('patterns/<int:pk>/edit/', views.pattern_edit, name='pattern_edit'),
+    path('patterns/<int:pk>/delete/', views.pattern_delete, name='pattern_delete'),
 ]

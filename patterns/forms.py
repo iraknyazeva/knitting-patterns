@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django.contrib.auth.models import User
+from .models import Pattern
 
 class RegisterForm(UserCreationForm):
     email = forms.EmailField(required=True, label='Email')
@@ -22,3 +23,19 @@ class ConfirmEmailForm(forms.Form):
         min_length=6,
         widget=forms.TextInput(attrs={'placeholder': '6 цифр', 'autocomplete': 'off'})
     )
+
+class PatternForm(forms.ModelForm):
+    class Meta:
+        model = Pattern
+        fields = [
+            'title',
+            'description',
+            'technique',
+            'product_type',
+            'grid_width',
+            'grid_height',
+            'is_public',
+        ]
+        widgets = {
+            'description': forms.Textarea(attrs={'rows': 4}),
+        }

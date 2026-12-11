@@ -1,0 +1,15 @@
+{% extends 'patterns/base.html' %}
+
+{% block title %}Удалить схему{% endblock %}
+
+{% block content %}
+    <div class="card" style="max-width: 500px; margin: 2rem auto;">
+        <h1>Удалить схему?</h1>
+        <p>Вы уверены, что хотите удалить схему «{{ pattern.title }}»? Это действие нельзя отменить.</p>
+        <form method="post">
+            {% csrf_token %}
+            <button type="submit" class="btn" style="background: #c0392b;">Удалить</button>
+            <a href="{% url 'pattern_detail' pattern.pk %}" class="btn btn-secondary" style="margin-left: 0.5rem;">Отмена</a>
+        </form>
+    </div>
+{% endblock %}

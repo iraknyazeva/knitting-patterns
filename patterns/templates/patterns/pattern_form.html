@@ -1,0 +1,15 @@
+{% extends 'patterns/base.html' %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+    <div class="card" style="max-width: 600px; margin: 2rem auto;">
+        <h1>{{ title }}</h1>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit" class="btn">Сохранить</button>
+            <a href="{% url 'home' %}" class="btn btn-secondary" style="margin-left: 0.5rem;">Отмена</a>
+        </form>
+    </div>
+{% endblock %}
