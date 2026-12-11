@@ -1,0 +1,36 @@
+{% extends 'patterns/base.html' %}
+
+{% block title %}{{ pattern.title }}{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <h1>{{ pattern.title }}</h1>
+        <p style="color: var(--text-muted); margin-bottom: 1rem;">
+            {{ pattern.get_technique_display }} · {{ pattern.get_product_type_display }} · 
+            Автор: {{ pattern.author.username }}
+        </p>
+
+        {% if pattern.preview_image %}
+            <img src="{{ pattern.preview_image.url }}" alt="{{ pattern.title }}" style="max-width: 100%; border-radius: 8px; margin-bottom: 1.5rem;">
+        {% endif %}
+
+        {% if pattern.description %}
+            <p>{{ pattern.description|linebreaks }}</p>
+        {% endif %}
+
+        <p style="margin-top: 1rem; color: var(--text-muted);">
+            Сетка: {{ pattern.grid_width }} × {{ pattern.grid_height }} · 
+            Просмотров: {{ pattern.views_count }} · 
+            Лайков: {{ pattern.likes_count }}
+        </p>
+
+        {% if user.is_authenticated %}
+            <div style="margin-top: 1.5rem;">
+                <button class="btn" disabled>Лайк (скоро)</button>
+                <button class="btn btn-secondary" disabled style="margin-left: 0.5rem;">Скачать (скоро)</button>
+            </div>
+        {% else %}
+            <p style="margin-top: 1.5rem;"><a href="{% url 'login' %}">Войдите</a>, чтобы лайкать и скачивать схемы.</p>
+        {% endif %}
+    </div>
+{% endblock %}

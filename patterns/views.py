@@ -8,6 +8,10 @@ from django.conf import settings
 from .forms import RegisterForm, ConfirmEmailForm
 from .models import EmailVerification
 
+from django.shortcuts import get_object_or_404
+from django.core.paginator import Paginator
+from .models import Pattern
+
 def home(request):
     return render(request, 'patterns/home.html')
 
@@ -87,3 +91,38 @@ def confirm_email(request):
         form = ConfirmEmailForm()
 
     return render(request, 'patterns/accounts/confirm_email.html', {'form': form})
+
+def pattern_list(request):
+    patterns = Pattern.objects.filter(is_public=True).select_related('author')
+
+    technique = request.GET.get('technique')
+    product_type = request.GET.get('product_type')
+
+    if technique:
+        patterns = patterns.filter(technique=technique)
+    if product_type:
+        patterns = patterns.filter(product_type=product_type)
+
+    paginator = Paginator(patterns, 12)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
+    context = {
+        'page_obj': page_obj,
+        'technique': technique,
+        'product_type': product_type,
+        'technique_choices': Pattern.TECHNIQUE_CHOICES,
+        'product_type_choices': Pattern.PRODUCT_TYPE_CHOICES,
+    }
+    return render(request, 'patterns/pattern_list.html', context)
+
+
+def pattern_detail(request, pk):
+    pattern = get_object_or_404(Pattern, pk=pk, is_public=True)
+    pattern.views_count += 1
+    pattern.save(update_fields=['views_count'])
+
+    context = {
+        'pattern': pattern,
+    }
+    return render(request, 'patterns/pattern_detail.html', context)

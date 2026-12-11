@@ -1,0 +1,81 @@
+{% extends 'patterns/base.html' %}
+
+{% block title %}Галерея схем{% endblock %}
+
+{% block content %}
+    <div class="card" style="margin-bottom: 2rem; text-align: center;">
+        <h1>Добро пожаловать</h1>
+        <p>Сайт для создания и хранения схем вязания.<br>
+        Здесь вы можете смотреть готовые схемы<br>
+        После регистрации вы сможете создавать свои схемы и делиться ими с другими пользователями</p>
+        {% if not user.is_authenticated %}
+            <p style="margin-top: 1rem;">
+                <a href="{% url 'register' %}" class="btn">Зарегистрироваться</a>
+                <a href="{% url 'login' %}" class="btn btn-secondary" style="margin-left: 0.5rem;">Войти</a>
+            </p>
+        {% endif %}
+    </div>
+
+    <h2 style="margin-bottom: 1rem;">Галерея схем</h2>
+
+    <div class="card" style="margin-bottom: 2rem;">
+        <form method="get">
+            <div style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end;">
+                <div>
+                    <label style="display: block; margin-bottom: 0.3rem;">Техника</label>
+                    <select name="technique" style="padding: 0.5rem; border-radius: 6px; border: 1px solid var(--border); min-width: 140px;">
+                        <option value="">Все</option>
+                        {% for value, label in technique_choices %}
+                            <option value="{{ value }}" {% if technique == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label style="display: block; margin-bottom: 0.3rem;">Тип изделия</label>
+                    <select name="product_type" style="padding: 0.5rem; border-radius: 6px; border: 1px solid var(--border); min-width: 140px;">
+                        <option value="">Все</option>
+                        {% for value, label in product_type_choices %}
+                            <option value="{{ value }}" {% if product_type == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="btn" style="height: 38px;">Фильтровать</button>
+                <a href="{% url 'pattern_list' %}" class="btn btn-secondary" style="height: 38px; display: inline-flex; align-items: center;">Сбросить</a>
+            </div>
+        </form>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.5rem;">
+        {% for pattern in page_obj %}
+            <div class="card">
+                {% if pattern.preview_image %}
+                    <img src="{{ pattern.preview_image.url }}" alt="{{ pattern.title }}" style="width: 100%; height: 180px; object-fit: cover; border-radius: 6px; margin-bottom: 1rem;">
+                {% else %}
+                    <div style="width: 100%; height: 180px; background: #eee; border-radius: 6px; margin-bottom: 1rem; display: flex; align-items: center; justify-content: center; color: #999;">
+                        Нет превью
+                    </div>
+                {% endif %}
+                <h3><a href="{% url 'pattern_detail' pattern.pk %}" style="color: inherit; text-decoration: none;">{{ pattern.title }}</a></h3>
+                <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0.5rem 0;">
+                    {{ pattern.get_technique_display }} · {{ pattern.get_product_type_display }}
+                </p>
+                <p style="font-size: 0.9rem;">Автор: {{ pattern.author.username }}</p>
+                <p style="font-size: 0.9rem; color: var(--text-muted);">♥ {{ pattern.likes_count }}</p>
+            </div>
+        {% empty %}
+            <p>Схем пока нет.</p>
+        {% endfor %}
+    </div>
+
+    {% if page_obj.has_other_pages %}
+        <div style="margin-top: 2rem; text-align: center;">
+            {% if page_obj.has_previous %}
+                <a href="?page={{ page_obj.previous_page_number }}&technique={{ technique }}&product_type={{ product_type }}" class="btn btn-secondary">Назад</a>
+            {% endif %}
+            <span style="margin: 0 1rem;">Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
+            {% if page_obj.has_next %}
+                <a href="?page={{ page_obj.next_page_number }}&technique={{ technique }}&product_type={{ product_type }}" class="btn btn-secondary">Вперёд</a>
+            {% endif %}
+        </div>
+    {% endif %}
+{% endblock %}

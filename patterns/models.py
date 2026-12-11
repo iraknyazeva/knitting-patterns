@@ -43,6 +43,27 @@ class Pattern(models.Model):
     title = models.CharField('Название', max_length=200)
     description = models.TextField('Описание', blank=True)
     technique = models.CharField('Техника', max_length=20, choices=TECHNIQUE_CHOICES, default='knitting')
+    
+    PRODUCT_TYPE_CHOICES = [
+        ('hat', 'Шапка'),
+        ('scarf', 'Шарф'),
+        ('sweater', 'Свитер'),
+        ('cardigan', 'Кардиган'),
+        ('socks', 'Носки'),
+        ('mittens', 'Варежки'),
+        ('blanket', 'Плед'),
+        ('toy', 'Игрушка'),
+        ('accessory', 'Аксессуар'),
+        ('other', 'Другое'),
+    ]
+
+    product_type = models.CharField(
+        'Тип изделия',
+        max_length=20,
+        choices=PRODUCT_TYPE_CHOICES,
+        default='other'
+    )  
+    
     grid_width = models.PositiveIntegerField('Ширина сетки (столбцы)', default=30)
     grid_height = models.PositiveIntegerField('Высота сетки (ряды)', default=40)
     grid_data = models.JSONField('Данные сетки', default=dict, blank=True)
