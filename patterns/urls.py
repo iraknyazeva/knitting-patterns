@@ -14,4 +14,6 @@ urlpatterns = [
     path('patterns/create/', views.pattern_create, name='pattern_create'),
     path('patterns/<int:pk>/edit/', views.pattern_edit, name='pattern_edit'),
     path('patterns/<int:pk>/delete/', views.pattern_delete, name='pattern_delete'),
+    
+    path('profile/', views.profile, name='profile'),
 ]

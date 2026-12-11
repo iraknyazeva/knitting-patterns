@@ -180,3 +180,15 @@ form input:focus {
     color: var(--text);
     font-weight: 600;
 }
+
+details summary::-webkit-details-marker {
+    display: none;
+}
+
+details[open] summary span {
+    transform: rotate(180deg);
+}
+
+details summary {
+    user-select: none;
+}

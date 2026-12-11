@@ -2,7 +2,16 @@ from django import forms
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django.contrib.auth.models import User
 from .models import Pattern
+from .models import Profile
 
+class ProfileForm(forms.ModelForm):
+    class Meta:
+        model = Profile
+        fields = ['bio', 'location', 'website', 'avatar']
+        widgets = {
+            'bio': forms.Textarea(attrs={'rows': 4}),
+        }
+        
 class RegisterForm(UserCreationForm):
     email = forms.EmailField(required=True, label='Email')
 

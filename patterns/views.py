@@ -15,6 +15,10 @@ from .models import Pattern
 from django.contrib.auth.decorators import login_required
 from .forms import PatternForm
 
+from .forms import ProfileForm
+from .models import Profile
+from django.db.models import Sum
+
 def home(request):
     return render(request, 'patterns/home.html')
 
@@ -167,3 +171,30 @@ def pattern_delete(request, pk):
         messages.success(request, 'Схема удалена.')
         return redirect('home')
     return render(request, 'patterns/pattern_confirm_delete.html', {'pattern': pattern})
+
+@login_required
+def profile(request):
+    profile_obj, created = Profile.objects.get_or_create(user=request.user)
+
+    if request.method == 'POST':
+        form = ProfileForm(request.POST, request.FILES, instance=profile_obj)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Профиль обновлён.')
+            return redirect('profile')
+    else:
+        form = ProfileForm(instance=profile_obj)
+
+    my_patterns = Pattern.objects.filter(author=request.user).order_by('-created_at')
+
+    total_likes = my_patterns.aggregate(total=Sum('likes_count'))['total'] or 0
+    total_views = my_patterns.aggregate(total=Sum('views_count'))['total'] or 0
+    
+    context = {
+        'form': form,
+        'profile': profile_obj,
+        'my_patterns': my_patterns,
+        'total_likes': total_likes,
+        'total_views': total_views,
+    }
+    return render(request, 'patterns/profile.html', context)
