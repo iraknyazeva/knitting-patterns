@@ -27,6 +27,71 @@ from PIL import Image, ImageDraw, ImageFont
 import io
 from django.core.files.base import ContentFile
 import json
+from django.core.files.base import ContentFile
+
+def generate_preview(pattern):
+    from .models import Symbol
+    from PIL import Image, ImageDraw
+    import io
+    from django.core.files.base import ContentFile
+
+    cell_size = 40
+    max_side = 1600
+
+    # уменьшаем ячейку для очень больших схем
+    if pattern.grid_width * cell_size > max_side or pattern.grid_height * cell_size > max_side:
+        cell_size = max(10, int(max_side / max(pattern.grid_width, pattern.grid_height)))
+
+    w = pattern.grid_width * cell_size
+    h = pattern.grid_height * cell_size
+
+    img = Image.new('RGB', (w, h), '#ffffff')
+    draw = ImageDraw.Draw(img)
+
+    # рисуем полную сетку
+    for i in range(pattern.grid_height + 1):
+        y = i * cell_size
+        draw.line([(0, y), (w, y)], fill='#cccccc', width=1)
+    for i in range(pattern.grid_width + 1):
+        x = i * cell_size
+        draw.line([(x, 0), (x, h)], fill='#cccccc', width=1)
+
+    # данные ячеек
+    raw = pattern.grid_data or {}
+    cells = raw.get('cells', {}) if isinstance(raw, dict) else {}
+
+    # карта символов с иконками
+    symbol_map = {
+        s.code: s for s in Symbol.objects.filter(is_active=True) if s.icon
+    }
+
+    for key, code in cells.items():
+        if not code:
+            continue
+        try:
+            r, c = map(int, str(key).split('-'))
+            if not (0 <= r < pattern.grid_height and 0 <= c < pattern.grid_width):
+                continue
+
+            x = c * cell_size
+            y = r * cell_size
+
+            symbol = symbol_map.get(code)
+            if symbol and symbol.icon:
+                icon = Image.open(symbol.icon.path).convert('RGBA')
+                icon = icon.resize((cell_size - 6, cell_size - 6), Image.Resampling.LANCZOS)
+                img.paste(icon, (x + 3, y + 3), icon)
+        except Exception:
+            continue
+
+    buffer = io.BytesIO()
+    img.save(buffer, format='PNG', optimize=True)
+    buffer.seek(0)
+    pattern.preview_image.save(
+        f'preview_{pattern.pk}.png',
+        ContentFile(buffer.getvalue()),
+        save=True
+    )
 
 def home(request):
     return render(request, 'patterns/home.html')
@@ -239,7 +304,7 @@ def pattern_editor(request, pk):
             pattern.grid_data = data.get('grid_data', {})
             pattern.save()
 
-            # генерация превью через Pillow
+            # генерируем превью
             generate_preview(pattern)
 
             return JsonResponse({'status': 'ok'})
@@ -252,52 +317,3 @@ def pattern_editor(request, pk):
         'grid_data_json': json.dumps(pattern.grid_data or {}),
     }
     return render(request, 'patterns/pattern_editor.html', context)
-
-
-def generate_preview(pattern):
-    """Генерирует превью сетки и сохраняет в preview_image."""
-    cell_size = 20
-    width = pattern.grid_width * cell_size
-    height = pattern.grid_height * cell_size
-
-    # ограничим максимальный размер превью, чтобы не раздувать файл
-    max_side = 1200
-    if width > max_side or height > max_side:
-        scale = max_side / max(width, height)
-        cell_size = int(cell_size * scale)
-        width = pattern.grid_width * cell_size
-        height = pattern.grid_height * cell_size
-
-    img = Image.new('RGB', (width, height), 'white')
-    draw = ImageDraw.Draw(img)
-
-    grid = pattern.grid_data or {}
-    cells = grid.get('cells', grid)  # поддержка обоих форматов
-
-    try:
-        font = ImageFont.truetype("arial.ttf", cell_size - 4)
-    except:
-        font = ImageFont.load_default()
-
-    for key, code in cells.items():
-        if not code:
-            continue
-        try:
-            r, c = map(int, key.split('-'))
-            x = c * cell_size
-            y = r * cell_size
-            # рамка ячейки
-            draw.rectangle([x, y, x + cell_size - 1, y + cell_size - 1], outline='#cccccc')
-            # символ
-            text = code[:2]  # пока короткий код
-            bbox = draw.textbbox((0, 0), text, font=font)
-            tw = bbox[2] - bbox[0]
-            th = bbox[3] - bbox[1]
-            draw.text((x + (cell_size - tw) / 2, y + (cell_size - th) / 2), text, fill='black', font=font)
-        except:
-            continue
-
-    buffer = io.BytesIO()
-    img.save(buffer, format='PNG')
-    file_name = f'preview_{pattern.pk}.png'
-    pattern.preview_image.save(file_name, ContentFile(buffer.getvalue()), save=True)

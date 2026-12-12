@@ -12,7 +12,7 @@
         {{ pattern.grid_width }} × {{ pattern.grid_height }}
     </p>
 
-    <div style="display: flex; gap: 1rem; margin: 1rem 0; flex-wrap: wrap;">
+    <div style="display: flex; gap: 1rem; margin: 1rem 0; flex-wrap: wrap; align-items: center;">
         <div>
             <strong>Масштаб:</strong>
             <button type="button" id="zoom-out" class="btn btn-secondary">−</button>
@@ -21,20 +21,23 @@
         </div>
         <button type="button" id="clear-all" class="btn btn-secondary">Очистить всё</button>
         <button type="button" id="save-btn" class="btn">Сохранить</button>
-        <a href="{% url 'pattern_detail' pattern.pk %}" class="btn btn-secondary">К просмотру</a>
     </div>
 
     <!-- Палитра -->
-    <div id="palette" style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.5rem;">
-        <button type="button" class="symbol-btn active" data-code="" title="Очистить ячейку">✕</button>
+    <div id="palette" style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.5rem; align-items: center;">
+        <button type="button" class="symbol-btn active" data-code="" title="Очистить ячейку">Ластик</button>
         {% for symbol in symbols %}
             <button type="button" class="symbol-btn" data-code="{{ symbol.code }}" title="{{ symbol.name }}">
-                {{ symbol.unicode_char|default:symbol.code }}
+                {% if symbol.icon %}
+                    <img src="{{ symbol.icon.url }}" alt="{{ symbol.name }}" style="height: 28px; width: 28px; object-fit: contain; vertical-align: middle;">
+                {% else %}
+                    {{ symbol.code }}
+                {% endif %}
             </button>
         {% endfor %}
     </div>
 
-    <!-- Сетка (canvas + прокрутка) -->
+    <!-- Сетка -->
     <div id="canvas-container" style="overflow: auto; max-height: 65vh; border: 1px solid #ccc; background: #fafafa;">
         <canvas id="grid-canvas"></canvas>
     </div>
@@ -45,8 +48,12 @@
         <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.5rem;">
             {% for symbol in symbols %}
                 <div style="display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem; border: 1px solid #eee;">
-                    <span style="font-size: 1.4rem; min-width: 2rem; text-align: center;">
-                        {{ symbol.unicode_char|default:symbol.code }}
+                    <span style="min-width: 2.2rem; text-align: center;">
+                        {% if symbol.icon %}
+                            <img src="{{ symbol.icon.url }}" alt="{{ symbol.name }}" style="height: 32px; width: 32px; object-fit: contain;">
+                        {% else %}
+                            {{ symbol.code }}
+                        {% endif %}
                     </span>
                     <span>{{ symbol.name }}</span>
                 </div>
@@ -67,7 +74,15 @@ let zoom = 1;
 
 const canvas = document.getElementById('grid-canvas');
 const ctx = canvas.getContext('2d');
-const container = document.getElementById('canvas-container');
+
+// кэш картинок символов
+const symbolImages = {};
+{% for symbol in symbols %}
+    {% if symbol.icon %}
+        symbolImages['{{ symbol.code }}'] = new Image();
+        symbolImages['{{ symbol.code }}'].src = '{{ symbol.icon.url }}';
+    {% endif %}
+{% endfor %}
 
 function resizeCanvas() {
     canvas.width = WIDTH * cellSize * zoom;
@@ -82,7 +97,7 @@ function draw() {
 
     const size = cellSize * zoom;
 
-    // сетка
+    // линии сетки
     ctx.strokeStyle = '#e0e0e0';
     ctx.lineWidth = 1;
     for (let c = 0; c <= WIDTH; c++) {
@@ -98,23 +113,33 @@ function draw() {
         ctx.stroke();
     }
 
-    // символы
-    ctx.fillStyle = '#000';
-    ctx.font = `${Math.floor(size * 0.6)}px sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    drawSymbols();
+}
 
+function drawSymbols() {
+    const size = cellSize * zoom;
     const cells = gridData.cells || {};
+
     for (const [key, code] of Object.entries(cells)) {
         if (!code) continue;
         const [r, c] = key.split('-').map(Number);
-        const x = c * size + size / 2;
-        const y = r * size + size / 2;
-        ctx.fillText(code, x, y);
+        const x = c * size;
+        const y = r * size;
+
+        const img = symbolImages[code];
+        if (img && img.complete && img.naturalWidth > 0) {
+            ctx.drawImage(img, x + 2, y + 2, size - 4, size - 4);
+        } else {
+            ctx.fillStyle = '#000';
+            ctx.font = `${Math.floor(size * 0.5)}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(code, x + size / 2, y + size / 2);
+        }
     }
 }
 
-// клик по canvas
+// клик по сетке
 canvas.addEventListener('click', (e) => {
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
@@ -122,6 +147,7 @@ canvas.addEventListener('click', (e) => {
     const size = cellSize * zoom;
     const c = Math.floor(x / size);
     const r = Math.floor(y / size);
+
     if (r >= 0 && r < HEIGHT && c >= 0 && c < WIDTH) {
         const key = `${r}-${c}`;
         if (!gridData.cells) gridData.cells = {};
@@ -134,18 +160,24 @@ canvas.addEventListener('click', (e) => {
     }
 });
 
-// палитра
+// выбор символа в палитре
 document.getElementById('palette').addEventListener('click', (e) => {
     const btn = e.target.closest('.symbol-btn');
     if (!btn) return;
     document.querySelectorAll('.symbol-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
-    selectedCode = btn.dataset.code;
+    selectedCode = btn.dataset.code || '';
 });
 
 // масштаб
-document.getElementById('zoom-in').onclick = () => { zoom = Math.min(zoom + 0.25, 3); updateZoom(); };
-document.getElementById('zoom-out').onclick = () => { zoom = Math.max(zoom - 0.25, 0.25); updateZoom(); };
+document.getElementById('zoom-in').onclick = () => {
+    zoom = Math.min(zoom + 0.25, 3);
+    updateZoom();
+};
+document.getElementById('zoom-out').onclick = () => {
+    zoom = Math.max(zoom - 0.25, 0.25);
+    updateZoom();
+};
 
 function updateZoom() {
     document.getElementById('zoom-level').textContent = Math.round(zoom * 100) + '%';
@@ -178,21 +210,33 @@ document.getElementById('save-btn').onclick = async () => {
     }
 };
 
+// перерисовка, когда картинки загрузятся
+Object.values(symbolImages).forEach(img => {
+    img.onload = () => draw();
+});
+
 resizeCanvas();
 </script>
 
 <style>
 .symbol-btn {
-    padding: 0.35rem 0.55rem;
+    padding: 0.3rem 0.5rem;
     border: 1px solid #ccc;
     background: #fff;
     cursor: pointer;
-    font-size: 1.1rem;
+    font-size: 0.95rem;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 .symbol-btn.active {
     background: #007bff;
     color: white;
     border-color: #007bff;
+}
+.symbol-btn img {
+    pointer-events: none;
 }
 </style>
 {% endblock %}

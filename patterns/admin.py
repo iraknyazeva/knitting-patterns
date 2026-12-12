@@ -8,12 +8,21 @@ class EmailVerificationAdmin(admin.ModelAdmin):
     list_display = ('user', 'code', 'created_at', 'is_used')
     list_filter = ('is_used', 'created_at')
 
+from django.utils.html import format_html
+
 @admin.register(Symbol)
 class SymbolAdmin(admin.ModelAdmin):
-    list_display = ('name', 'code', 'unicode_char', 'technique', 'is_active', 'order')
+    list_display = ('icon_preview', 'name', 'code', 'technique', 'is_active', 'order')
     list_editable = ('is_active', 'order')
     list_filter = ('technique', 'is_active')
     search_fields = ('name', 'code')
+    fields = ('name', 'code', 'icon', 'description', 'technique', 'is_active', 'order')
+
+    def icon_preview(self, obj):
+        if obj.icon:
+            return format_html('<img src="{}" style="height:32px;width:32px;object-fit:contain;" />', obj.icon.url)
+        return "—"
+    icon_preview.short_description = 'Иконка'
 
 @admin.register(Pattern)
 class PatternAdmin(admin.ModelAdmin):

@@ -10,7 +10,8 @@ from datetime import timedelta
 class Symbol(models.Model):
     name = models.CharField('Название', max_length=100)
     code = models.CharField('Код (для сетки)', max_length=20, unique=True)
-    unicode_char = models.CharField('Unicode-символ', max_length=10, blank=True)
+    icon = models.ImageField('Иконка', upload_to='symbols/', blank=True, null=True)
+    # unicode_char = models.CharField(...)  ← можно удалить эту строку
     description = models.TextField('Описание', blank=True)
     technique = models.CharField(
         'Техника',
