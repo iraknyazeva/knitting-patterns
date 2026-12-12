@@ -16,8 +16,17 @@ from django.contrib.auth.decorators import login_required
 from .forms import PatternForm
 
 from .forms import ProfileForm
-from .models import Profile
+from .models import Profile, Symbol
 from django.db.models import Sum
+
+from .forms import PatternForm
+from .forms import PatternCreateForm
+
+from django.http import JsonResponse
+from PIL import Image, ImageDraw, ImageFont
+import io
+from django.core.files.base import ContentFile
+import json
 
 def home(request):
     return render(request, 'patterns/home.html')
@@ -198,3 +207,97 @@ def profile(request):
         'total_views': total_views,
     }
     return render(request, 'patterns/profile.html', context)
+
+@login_required
+@login_required
+def pattern_create(request):
+    if request.method == 'POST':
+        form = PatternCreateForm(request.POST)
+        if form.is_valid():
+            pattern = form.save(commit=False)
+            pattern.author = request.user
+            pattern.save()
+            return redirect('pattern_editor', pk=pattern.pk)
+    else:
+        form = PatternCreateForm()
+    return render(request, 'patterns/pattern_create.html', {'form': form})
+
+@login_required
+def pattern_editor(request, pk):
+    pattern = get_object_or_404(Pattern, pk=pk, author=request.user)
+
+    if pattern.technique == 'knitting':
+        symbols = Symbol.objects.filter(is_active=True, technique='knitting').order_by('order', 'name')
+    elif pattern.technique == 'crochet':
+        symbols = Symbol.objects.filter(is_active=True, technique='crochet').order_by('order', 'name')
+    else:
+        symbols = Symbol.objects.none()
+
+    if request.method == 'POST':
+        try:
+            data = json.loads(request.body)
+            pattern.grid_data = data.get('grid_data', {})
+            pattern.save()
+
+            # генерация превью через Pillow
+            generate_preview(pattern)
+
+            return JsonResponse({'status': 'ok'})
+        except Exception as e:
+            return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+
+    context = {
+        'pattern': pattern,
+        'symbols': symbols,
+        'grid_data_json': json.dumps(pattern.grid_data or {}),
+    }
+    return render(request, 'patterns/pattern_editor.html', context)
+
+
+def generate_preview(pattern):
+    """Генерирует превью сетки и сохраняет в preview_image."""
+    cell_size = 20
+    width = pattern.grid_width * cell_size
+    height = pattern.grid_height * cell_size
+
+    # ограничим максимальный размер превью, чтобы не раздувать файл
+    max_side = 1200
+    if width > max_side or height > max_side:
+        scale = max_side / max(width, height)
+        cell_size = int(cell_size * scale)
+        width = pattern.grid_width * cell_size
+        height = pattern.grid_height * cell_size
+
+    img = Image.new('RGB', (width, height), 'white')
+    draw = ImageDraw.Draw(img)
+
+    grid = pattern.grid_data or {}
+    cells = grid.get('cells', grid)  # поддержка обоих форматов
+
+    try:
+        font = ImageFont.truetype("arial.ttf", cell_size - 4)
+    except:
+        font = ImageFont.load_default()
+
+    for key, code in cells.items():
+        if not code:
+            continue
+        try:
+            r, c = map(int, key.split('-'))
+            x = c * cell_size
+            y = r * cell_size
+            # рамка ячейки
+            draw.rectangle([x, y, x + cell_size - 1, y + cell_size - 1], outline='#cccccc')
+            # символ
+            text = code[:2]  # пока короткий код
+            bbox = draw.textbbox((0, 0), text, font=font)
+            tw = bbox[2] - bbox[0]
+            th = bbox[3] - bbox[1]
+            draw.text((x + (cell_size - tw) / 2, y + (cell_size - th) / 2), text, fill='black', font=font)
+        except:
+            continue
+
+    buffer = io.BytesIO()
+    img.save(buffer, format='PNG')
+    file_name = f'preview_{pattern.pk}.png'
+    pattern.preview_image.save(file_name, ContentFile(buffer.getvalue()), save=True)

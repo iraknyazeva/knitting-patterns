@@ -1,0 +1,198 @@
+{% extends 'patterns/base.html' %}
+{% load static %}
+
+{% block title %}Редактор — {{ pattern.title }}{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>{{ pattern.title }}</h1>
+    <p>
+        {{ pattern.get_technique_display }} · 
+        {{ pattern.get_product_type_display }} · 
+        {{ pattern.grid_width }} × {{ pattern.grid_height }}
+    </p>
+
+    <div style="display: flex; gap: 1rem; margin: 1rem 0; flex-wrap: wrap;">
+        <div>
+            <strong>Масштаб:</strong>
+            <button type="button" id="zoom-out" class="btn btn-secondary">−</button>
+            <span id="zoom-level">100%</span>
+            <button type="button" id="zoom-in" class="btn btn-secondary">+</button>
+        </div>
+        <button type="button" id="clear-all" class="btn btn-secondary">Очистить всё</button>
+        <button type="button" id="save-btn" class="btn">Сохранить</button>
+        <a href="{% url 'pattern_detail' pattern.pk %}" class="btn btn-secondary">К просмотру</a>
+    </div>
+
+    <!-- Палитра -->
+    <div id="palette" style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.5rem;">
+        <button type="button" class="symbol-btn active" data-code="" title="Очистить ячейку">✕</button>
+        {% for symbol in symbols %}
+            <button type="button" class="symbol-btn" data-code="{{ symbol.code }}" title="{{ symbol.name }}">
+                {{ symbol.unicode_char|default:symbol.code }}
+            </button>
+        {% endfor %}
+    </div>
+
+    <!-- Сетка (canvas + прокрутка) -->
+    <div id="canvas-container" style="overflow: auto; max-height: 65vh; border: 1px solid #ccc; background: #fafafa;">
+        <canvas id="grid-canvas"></canvas>
+    </div>
+
+    <!-- Список символов -->
+    <div style="margin-top: 1.5rem;">
+        <h3>Доступные символы</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.5rem;">
+            {% for symbol in symbols %}
+                <div style="display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem; border: 1px solid #eee;">
+                    <span style="font-size: 1.4rem; min-width: 2rem; text-align: center;">
+                        {{ symbol.unicode_char|default:symbol.code }}
+                    </span>
+                    <span>{{ symbol.name }}</span>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<script>
+const WIDTH = {{ pattern.grid_width }};
+const HEIGHT = {{ pattern.grid_height }};
+let gridData = {{ grid_data_json|safe }};
+if (!gridData.cells) gridData = { cells: gridData };
+
+let selectedCode = '';
+let cellSize = 32;
+let zoom = 1;
+
+const canvas = document.getElementById('grid-canvas');
+const ctx = canvas.getContext('2d');
+const container = document.getElementById('canvas-container');
+
+function resizeCanvas() {
+    canvas.width = WIDTH * cellSize * zoom;
+    canvas.height = HEIGHT * cellSize * zoom;
+    draw();
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const size = cellSize * zoom;
+
+    // сетка
+    ctx.strokeStyle = '#e0e0e0';
+    ctx.lineWidth = 1;
+    for (let c = 0; c <= WIDTH; c++) {
+        ctx.beginPath();
+        ctx.moveTo(c * size, 0);
+        ctx.lineTo(c * size, HEIGHT * size);
+        ctx.stroke();
+    }
+    for (let r = 0; r <= HEIGHT; r++) {
+        ctx.beginPath();
+        ctx.moveTo(0, r * size);
+        ctx.lineTo(WIDTH * size, r * size);
+        ctx.stroke();
+    }
+
+    // символы
+    ctx.fillStyle = '#000';
+    ctx.font = `${Math.floor(size * 0.6)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const cells = gridData.cells || {};
+    for (const [key, code] of Object.entries(cells)) {
+        if (!code) continue;
+        const [r, c] = key.split('-').map(Number);
+        const x = c * size + size / 2;
+        const y = r * size + size / 2;
+        ctx.fillText(code, x, y);
+    }
+}
+
+// клик по canvas
+canvas.addEventListener('click', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const size = cellSize * zoom;
+    const c = Math.floor(x / size);
+    const r = Math.floor(y / size);
+    if (r >= 0 && r < HEIGHT && c >= 0 && c < WIDTH) {
+        const key = `${r}-${c}`;
+        if (!gridData.cells) gridData.cells = {};
+        if (selectedCode) {
+            gridData.cells[key] = selectedCode;
+        } else {
+            delete gridData.cells[key];
+        }
+        draw();
+    }
+});
+
+// палитра
+document.getElementById('palette').addEventListener('click', (e) => {
+    const btn = e.target.closest('.symbol-btn');
+    if (!btn) return;
+    document.querySelectorAll('.symbol-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedCode = btn.dataset.code;
+});
+
+// масштаб
+document.getElementById('zoom-in').onclick = () => { zoom = Math.min(zoom + 0.25, 3); updateZoom(); };
+document.getElementById('zoom-out').onclick = () => { zoom = Math.max(zoom - 0.25, 0.25); updateZoom(); };
+
+function updateZoom() {
+    document.getElementById('zoom-level').textContent = Math.round(zoom * 100) + '%';
+    resizeCanvas();
+}
+
+// очистить всё
+document.getElementById('clear-all').onclick = () => {
+    if (confirm('Очистить всю сетку?')) {
+        gridData.cells = {};
+        draw();
+    }
+};
+
+// сохранение
+document.getElementById('save-btn').onclick = async () => {
+    const resp = await fetch(window.location.href, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token }}',
+        },
+        body: JSON.stringify({ grid_data: gridData }),
+    });
+    if (resp.ok) {
+        alert('Сохранено');
+        window.location.href = '{% url "pattern_detail" pattern.pk %}';
+    } else {
+        alert('Ошибка сохранения');
+    }
+};
+
+resizeCanvas();
+</script>
+
+<style>
+.symbol-btn {
+    padding: 0.35rem 0.55rem;
+    border: 1px solid #ccc;
+    background: #fff;
+    cursor: pointer;
+    font-size: 1.1rem;
+}
+.symbol-btn.active {
+    background: #007bff;
+    color: white;
+    border-color: #007bff;
+}
+</style>
+{% endblock %}

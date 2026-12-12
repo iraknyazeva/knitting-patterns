@@ -2,18 +2,20 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
-    path('', views.pattern_list, name='home'),        
-    path('patterns/', views.pattern_list, name='pattern_list'), 
+    path('', views.pattern_list, name='home'),
+    path('patterns/', views.pattern_list, name='pattern_list'),
     path('patterns/<int:pk>/', views.pattern_detail, name='pattern_detail'),
 
     path('login/', views.CustomLoginView.as_view(), name='login'),
     path('logout/', views.CustomLogoutView.as_view(), name='logout'),
     path('register/', views.register, name='register'),
     path('confirm-email/', views.confirm_email, name='confirm_email'),
-    
+
     path('patterns/create/', views.pattern_create, name='pattern_create'),
+    path('patterns/<int:pk>/editor/', views.pattern_editor, name='pattern_editor'),
+
     path('patterns/<int:pk>/edit/', views.pattern_edit, name='pattern_edit'),
     path('patterns/<int:pk>/delete/', views.pattern_delete, name='pattern_delete'),
-    
+
     path('profile/', views.profile, name='profile'),
 ]

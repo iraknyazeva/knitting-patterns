@@ -48,3 +48,28 @@ class PatternForm(forms.ModelForm):
         widgets = {
             'description': forms.Textarea(attrs={'rows': 4}),
         }
+        
+class PatternCreateForm(forms.ModelForm):
+    class Meta:
+        model = Pattern
+        fields = [
+            'title',
+            'description',
+            'technique',
+            'product_type',
+            'grid_width',
+            'grid_height',
+            'is_public',
+        ]
+        widgets = {
+            'description': forms.Textarea(attrs={'rows': 3}),
+            'technique': forms.RadioSelect,
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['title'].required = True
+        self.fields['grid_width'].required = True
+        self.fields['grid_height'].required = True
+        self.fields['technique'].required = True
+        self.fields['product_type'].required = True

@@ -18,9 +18,8 @@ class Symbol(models.Model):
         choices=[
             ('knitting', 'Спицы'),
             ('crochet', 'Крючок'),
-            ('both', 'Обе'),
         ],
-        default='both'
+        default='knitting'
     )
     is_active = models.BooleanField('Активен', default=True)
     order = models.PositiveIntegerField('Порядок в палитре', default=0)
@@ -37,7 +36,6 @@ class Pattern(models.Model):
     TECHNIQUE_CHOICES = [
         ('knitting', 'Спицы'),
         ('crochet', 'Крючок'),
-        ('mixed', 'Смешанная'),
     ]
 
     title = models.CharField('Название', max_length=200)
