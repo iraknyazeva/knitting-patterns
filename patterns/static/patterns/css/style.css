@@ -243,3 +243,200 @@ header nav .logout-button:hover {
     text-decoration: underline;
 }
 
+
+/* ========================================
+   Форма создания схемы
+   ======================================== */
+
+.pattern-create-form p {
+    margin-bottom: 1.2rem;
+}
+
+/* Названия полей */
+
+.pattern-create-form label {
+    font-size: 0.95rem;
+    font-weight: 500;
+    margin-bottom: 0.4rem;
+    color: var(--text);
+}
+
+/* Поля ввода и выпадающие списки */
+
+.pattern-create-form input[type="text"],
+.pattern-create-form input[type="number"],
+.pattern-create-form textarea,
+.pattern-create-form select {
+    display: block;
+    width: 100%;
+    padding: 0.7rem 0.9rem;
+    min-height: 44px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #faf8f5;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.95rem;
+    transition:
+        border-color 0.2s,
+        box-shadow 0.2s,
+        background 0.2s;
+}
+
+/* Поле описания */
+
+.pattern-create-form textarea {
+    min-height: 90px;
+    resize: vertical;
+    line-height: 1.5;
+}
+
+/* Подсветка при наведении */
+
+.pattern-create-form input[type="text"]:hover,
+.pattern-create-form input[type="number"]:hover,
+.pattern-create-form textarea:hover,
+.pattern-create-form select:hover {
+    border-color: #c4b8a8;
+}
+
+/* Подсветка активного поля */
+
+.pattern-create-form input[type="text"]:focus,
+.pattern-create-form input[type="number"]:focus,
+.pattern-create-form textarea:focus,
+.pattern-create-form select:focus {
+    outline: none;
+    border-color: var(--primary);
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(139, 115, 85, 0.12);
+}
+
+/* Выпадающий список */
+
+.pattern-create-form select {
+    appearance: none;
+    cursor: pointer;
+    padding-right: 2.5rem;
+
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%237a736c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+    background-repeat: no-repeat;
+    background-position: right 0.8rem center;
+    background-size: 18px;
+}
+
+/* Группа выбора техники */
+
+.pattern-create-form fieldset {
+    border: none;
+    padding: 0;
+    margin: 0 0 1.2rem;
+    min-width: 0;
+}
+
+.pattern-create-form legend {
+    font-size: 0.95rem;
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+    color: var(--text);
+}
+
+.pattern-create-form #id_technique {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+/* Варианты техники вязания */
+
+.pattern-create-form #id_technique label {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.7rem 0.9rem;
+    margin: 0;
+    background: #faf8f5;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 400;
+    transition:
+        background 0.2s,
+        border-color 0.2s;
+}
+
+.pattern-create-form #id_technique label:hover {
+    background: #f0ebe5;
+    border-color: #c4b8a8;
+}
+
+/* Выбранная техника */
+
+.pattern-create-form #id_technique label:has(
+    input:checked
+) {
+    background: #f0f3ea;
+    border-color: var(--accent);
+}
+
+/* Радиокнопки и чекбоксы */
+
+.pattern-create-form input[type="radio"],
+.pattern-create-form input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--accent-hover);
+    cursor: pointer;
+    vertical-align: middle;
+    flex-shrink: 0;
+}
+
+.pattern-create-form input[type="radio"]:focus-visible,
+.pattern-create-form input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+}
+
+/* Кнопки формы */
+
+.pattern-create-form .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0.7rem 1.2rem;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 500;
+    line-height: 1.4;
+    vertical-align: middle;
+}
+
+/* Подсказки к полям */
+
+.pattern-create-form .helptext {
+    display: block;
+    margin-top: 0.3rem;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+/* Ошибки заполнения формы */
+
+.pattern-create-form .errorlist {
+    list-style: none;
+    padding: 0.6rem 0.8rem;
+    margin-bottom: 0.5rem;
+    border-radius: 6px;
+    background: #f8e6e6;
+    color: #a9655d;
+    font-size: 0.85rem;
+}
+
+.pattern-create-form [aria-invalid="true"] {
+    border-color: #c17c74;
+}
+

@@ -5,7 +5,7 @@
 {% block content %}
 <div class="card" style="max-width: 600px; margin: 2rem auto;">
     <h1>Создать схему</h1>
-    <form method="post">
+    <form method="post" class="pattern-create-form">
         {% csrf_token %}
         {{ form.as_p }}
         <button type="submit" class="btn">Перейти к редактору</button>

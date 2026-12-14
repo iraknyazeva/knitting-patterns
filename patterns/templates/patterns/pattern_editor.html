@@ -1,251 +1,193 @@
+
 {% extends 'patterns/base.html' %}
 {% load static %}
 
 {% block title %}Редактор — {{ pattern.title }}{% endblock %}
 
 {% block content %}
-<div class="card">
+
+<link rel="stylesheet"
+      href="{% static 'patterns/css/editor.css' %}?v=1">
+
+<div class="card" id="pattern-editor"
+     data-width="{{ pattern.grid_width }}"
+     data-height="{{ pattern.grid_height }}"
+     data-detail-url="{% url 'pattern_detail' pattern.pk %}">
+
     <h1>{{ pattern.title }}</h1>
-    <p>
-        {{ pattern.get_technique_display }} · 
-        {{ pattern.get_product_type_display }} · 
+
+    <p class="editor-info">
+        {{ pattern.get_technique_display }} ·
+        {{ pattern.get_product_type_display }} ·
         {{ pattern.grid_width }} × {{ pattern.grid_height }}
     </p>
 
-    <div style="display: flex; gap: 1rem; margin: 1rem 0; flex-wrap: wrap; align-items: center;">
-        <div>
-            <strong>Масштаб:</strong>
-            <button type="button" id="zoom-out" class="btn btn-secondary">−</button>
-            <span id="zoom-level">100%</span>
-            <button type="button" id="zoom-in" class="btn btn-secondary">+</button>
-        </div>
-        <button type="button" id="clear-all" class="btn btn-secondary">Очистить всё</button>
-        <button type="button" id="save-btn" class="btn">Сохранить</button>
+    {% csrf_token %}
+
+    <div class="editor-toolbar">
+
+        <button type="button" class="editor-btn active"
+                data-tool="brush">Кисть</button>
+
+        <button type="button" class="editor-btn"
+                data-tool="eraser">Ластик</button>
+
+        <button type="button" class="editor-btn"
+                data-tool="select">Выделение</button>
+
+        <button type="button" class="editor-btn"
+                id="fill-selection">Заливка</button>
+
+        <button type="button" class="editor-btn"
+                id="undo-btn" disabled>↶ Отменить</button>
+
+        <button type="button" class="editor-btn"
+                id="redo-btn" disabled>↷ Повторить</button>
+
     </div>
 
-    <!-- Палитра -->
-    <div id="palette" style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.5rem; align-items: center;">
-        <button type="button" class="symbol-btn active" data-code="" title="Очистить ячейку">Ластик</button>
+    <div class="editor-toolbar">
+
+        <button type="button" class="editor-btn"
+                id="mirror-horizontal">Отразить ↔</button>
+
+        <button type="button" class="editor-btn"
+                id="mirror-vertical">Отразить ↕</button>
+
+        <button type="button" class="editor-btn"
+                id="clear-selection">Снять выделение</button>
+
+        <button type="button" class="editor-btn"
+                id="erase-selection">Очистить выделенное</button>
+
+        <button type="button" class="editor-btn danger"
+                id="clear-all">Очистить всё</button>
+
+    </div>
+
+    <h3>Палитра символов</h3>
+
+    <div id="palette" class="editor-palette">
+
         {% for symbol in symbols %}
-            <button type="button" class="symbol-btn" data-code="{{ symbol.code }}" title="{{ symbol.name }}">
+
+            <button type="button"
+                    class="symbol-btn"
+                    data-code="{{ symbol.code }}"
+                    title="{{ symbol.name }}"
+                    aria-label="{{ symbol.name }}">
+
                 {% if symbol.icon %}
-                    <img src="{{ symbol.icon.url }}" alt="{{ symbol.name }}" style="height: 28px; width: 28px; object-fit: contain; vertical-align: middle;">
+                    <img src="{{ symbol.icon.url }}"
+                         alt="{{ symbol.name }}">
                 {% else %}
                     {{ symbol.code }}
                 {% endif %}
+
             </button>
+
+        {% empty %}
+
+            <p>Для этой техники пока нет символов.</p>
+
         {% endfor %}
+
     </div>
 
-    <!-- Сетка -->
-    <div id="canvas-container" style="overflow: auto; max-height: 65vh; border: 1px solid #ccc; background: #fafafa;">
-        <canvas id="grid-canvas"></canvas>
+    <p id="selected-symbol" class="editor-info">
+        Выберите символ
+    </p>
+
+    <div class="editor-toolbar">
+
+        <button type="button" class="editor-btn"
+                id="zoom-out">−</button>
+
+        <span id="zoom-level">100%</span>
+
+        <button type="button" class="editor-btn"
+                id="zoom-in">+</button>
+
+        <button type="button" class="editor-btn"
+                id="zoom-reset">100%</button>
+
     </div>
 
-    <!-- Список символов -->
-    <div style="margin-top: 1.5rem;">
-        <h3>Доступные символы</h3>
-        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.5rem;">
-            {% for symbol in symbols %}
-                <div style="display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem; border: 1px solid #eee;">
-                    <span style="min-width: 2.2rem; text-align: center;">
-                        {% if symbol.icon %}
-                            <img src="{{ symbol.icon.url }}" alt="{{ symbol.name }}" style="height: 32px; width: 32px; object-fit: contain;">
-                        {% else %}
-                            {{ symbol.code }}
-                        {% endif %}
-                    </span>
-                    <span>{{ symbol.name }}</span>
-                </div>
-            {% endfor %}
+    <div id="canvas-container">
+        <div id="grid-space">
+            <canvas id="grid-canvas"></canvas>
         </div>
     </div>
+
+    <div class="editor-status">
+        <span id="cell-info">Ячейка: —</span>
+        <span id="selection-info">Нет выделения</span>
+        <span id="save-status">Нет изменений</span>
+    </div>
+
+    <div class="editor-toolbar">
+
+        <button type="button" class="btn"
+                id="save-btn">Сохранить схему</button>
+
+        <button type="button" class="btn btn-secondary"
+                id="preview-btn">Предпросмотр</button>
+
+        <a href="{% url 'pattern_detail' pattern.pk %}"
+           class="btn btn-secondary">Назад</a>
+
+    </div>
+
+    <p id="editor-message" role="status"></p>
+
+    <details class="symbol-reference">
+
+        <summary>Условные обозначения</summary>
+
+        <div class="symbol-reference-grid">
+
+            {% for symbol in symbols %}
+
+                <div class="symbol-reference-item">
+
+                    {% if symbol.icon %}
+                        <img src="{{ symbol.icon.url }}"
+                             alt="{{ symbol.name }}">
+                    {% else %}
+                        <span>{{ symbol.code }}</span>
+                    {% endif %}
+
+                    <span>{{ symbol.name }}</span>
+
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+    </details>
+
 </div>
 
+<dialog id="preview-dialog">
+
+    <div class="editor-toolbar">
+        <h3>Предпросмотр схемы</h3>
+
+        <button type="button" class="editor-btn"
+                id="close-preview">Закрыть</button>
+    </div>
+
+    <canvas id="preview-canvas"></canvas>
+
+</dialog>
 
 {{ grid_data|json_script:"grid-data" }}
 
-<script>
-const WIDTH = {{ pattern.grid_width }};
-const HEIGHT = {{ pattern.grid_height }};
+{% endblock %}
 
-let gridData = JSON.parse(
-    document.getElementById('grid-data').textContent
-);
+{% block extra_js %}
 
-if (!gridData.cells) {
-    gridData = { cells: {} };
-}
+<script src="{% static 'patterns/js/editor.js' %}?v=1"></script>
 
-let selectedCode = '';
-let cellSize = 32;
-let zoom = 1;
-
-const canvas = document.getElementById('grid-canvas');
-const ctx = canvas.getContext('2d');
-
-// кэш картинок символов
-const symbolImages = {};
-{% for symbol in symbols %}
-    {% if symbol.icon %}
-        symbolImages['{{ symbol.code|escapejs }}'] = new Image();
-        symbolImages['{{ symbol.code|escapejs }}'].src = '{{ symbol.icon.url|escapejs }}';
-    {% endif %}
-{% endfor %}
-
-function resizeCanvas() {
-    canvas.width = WIDTH * cellSize * zoom;
-    canvas.height = HEIGHT * cellSize * zoom;
-    draw();
-}
-
-function draw() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    const size = cellSize * zoom;
-
-    // линии сетки
-    ctx.strokeStyle = '#e0e0e0';
-    ctx.lineWidth = 1;
-    for (let c = 0; c <= WIDTH; c++) {
-        ctx.beginPath();
-        ctx.moveTo(c * size, 0);
-        ctx.lineTo(c * size, HEIGHT * size);
-        ctx.stroke();
-    }
-    for (let r = 0; r <= HEIGHT; r++) {
-        ctx.beginPath();
-        ctx.moveTo(0, r * size);
-        ctx.lineTo(WIDTH * size, r * size);
-        ctx.stroke();
-    }
-
-    drawSymbols();
-}
-
-function drawSymbols() {
-    const size = cellSize * zoom;
-    const cells = gridData.cells || {};
-
-    for (const [key, code] of Object.entries(cells)) {
-        if (!code) continue;
-        const [r, c] = key.split('-').map(Number);
-        const x = c * size;
-        const y = r * size;
-
-        const img = symbolImages[code];
-        if (img && img.complete && img.naturalWidth > 0) {
-            ctx.drawImage(img, x + 2, y + 2, size - 4, size - 4);
-        } else {
-            ctx.fillStyle = '#000';
-            ctx.font = `${Math.floor(size * 0.5)}px sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(code, x + size / 2, y + size / 2);
-        }
-    }
-}
-
-// клик по сетке
-canvas.addEventListener('click', (e) => {
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const size = cellSize * zoom;
-    const c = Math.floor(x / size);
-    const r = Math.floor(y / size);
-
-    if (r >= 0 && r < HEIGHT && c >= 0 && c < WIDTH) {
-        const key = `${r}-${c}`;
-        if (!gridData.cells) gridData.cells = {};
-        if (selectedCode) {
-            gridData.cells[key] = selectedCode;
-        } else {
-            delete gridData.cells[key];
-        }
-        draw();
-    }
-});
-
-// выбор символа в палитре
-document.getElementById('palette').addEventListener('click', (e) => {
-    const btn = e.target.closest('.symbol-btn');
-    if (!btn) return;
-    document.querySelectorAll('.symbol-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    selectedCode = btn.dataset.code || '';
-});
-
-// масштаб
-document.getElementById('zoom-in').onclick = () => {
-    zoom = Math.min(zoom + 0.25, 3);
-    updateZoom();
-};
-document.getElementById('zoom-out').onclick = () => {
-    zoom = Math.max(zoom - 0.25, 0.25);
-    updateZoom();
-};
-
-function updateZoom() {
-    document.getElementById('zoom-level').textContent = Math.round(zoom * 100) + '%';
-    resizeCanvas();
-}
-
-// очистить всё
-document.getElementById('clear-all').onclick = () => {
-    if (confirm('Очистить всю сетку?')) {
-        gridData.cells = {};
-        draw();
-    }
-};
-
-// сохранение
-document.getElementById('save-btn').onclick = async () => {
-    const resp = await fetch(window.location.href, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': '{{ csrf_token }}',
-        },
-        body: JSON.stringify({ grid_data: gridData }),
-    });
-    if (resp.ok) {
-        alert('Сохранено');
-        window.location.href = '{% url "pattern_detail" pattern.pk %}';
-    } else {
-        alert('Ошибка сохранения');
-    }
-};
-
-// перерисовка, когда картинки загрузятся
-Object.values(symbolImages).forEach(img => {
-    img.onload = () => draw();
-});
-
-resizeCanvas();
-</script>
-
-<style>
-.symbol-btn {
-    padding: 0.3rem 0.5rem;
-    border: 1px solid #ccc;
-    background: #fff;
-    cursor: pointer;
-    font-size: 0.95rem;
-    min-height: 36px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-.symbol-btn.active {
-    background: #007bff;
-    color: white;
-    border-color: #007bff;
-}
-.symbol-btn img {
-    pointer-events: none;
-}
-</style>
 {% endblock %}
