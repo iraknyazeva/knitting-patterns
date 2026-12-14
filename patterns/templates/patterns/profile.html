@@ -80,7 +80,7 @@
                             {{ pattern.get_technique_display }} · {{ pattern.get_product_type_display }}
                             {% if not pattern.is_public %} · приватная{% endif %}
                         </p>
-                        <a href="{% url 'pattern_edit' pattern.pk %}" class="btn" style="font-size: 0.8rem; padding: 0.3rem 0.7rem;">Редактировать</a>
+                        <a href="{% url 'pattern_editor' pattern.pk %}" class="btn" style="font-size: 0.8rem; padding: 0.3rem 0.7rem;">Редактировать</a>
                         <a href="{% url 'pattern_delete' pattern.pk %}" class="btn btn-secondary" style="font-size: 0.8rem; padding: 0.3rem 0.7rem; margin-left: 0.3rem;">Удалить</a>
                     </div>
                 {% empty %}

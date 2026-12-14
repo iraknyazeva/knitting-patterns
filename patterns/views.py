@@ -13,11 +13,10 @@ from django.core.paginator import Paginator
 from .models import Pattern
 
 from django.contrib.auth.decorators import login_required
-from .forms import PatternForm
 
 from .forms import ProfileForm
 from .models import Profile, Symbol
-from django.db.models import Sum
+from django.db.models import Sum, Q, F
 
 from .forms import PatternForm
 from .forms import PatternCreateForm
@@ -27,14 +26,8 @@ from PIL import Image, ImageDraw, ImageFont
 import io
 from django.core.files.base import ContentFile
 import json
-from django.core.files.base import ContentFile
 
 def generate_preview(pattern):
-    from .models import Symbol
-    from PIL import Image, ImageDraw
-    import io
-    from django.core.files.base import ContentFile
-
     cell_size = 40
     max_side = 1600
 
@@ -198,30 +191,35 @@ def pattern_list(request):
     return render(request, 'patterns/pattern_list.html', context)
 
 
+
 def pattern_detail(request, pk):
-    pattern = get_object_or_404(Pattern, pk=pk, is_public=True)
-    pattern.views_count += 1
-    pattern.save(update_fields=['views_count'])
+    # По умолчанию доступны только публичные схемы
+    available_patterns = Pattern.objects.filter(is_public=True)
+
+    # Авторизованному пользователю также доступны его схемы
+    if request.user.is_authenticated:
+        available_patterns = Pattern.objects.filter(
+            Q(is_public=True) | Q(author=request.user)
+        )
+
+    # Получаем схему с учётом прав доступа
+    pattern = get_object_or_404(available_patterns, pk=pk)
+
+    # Увеличиваем счётчик просмотров
+    Pattern.objects.filter(pk=pattern.pk).update(
+        views_count=F('views_count') + 1
+    )
+    pattern.refresh_from_db(fields=['views_count'])
 
     context = {
         'pattern': pattern,
     }
-    return render(request, 'patterns/pattern_detail.html', context)
 
-@login_required
-def pattern_create(request):
-    if request.method == 'POST':
-        form = PatternForm(request.POST)
-        if form.is_valid():
-            pattern = form.save(commit=False)
-            pattern.author = request.user
-            pattern.save()
-            messages.success(request, 'Схема создана.')
-            return redirect('pattern_detail', pk=pattern.pk)
-    else:
-        form = PatternForm()
-    return render(request, 'patterns/pattern_form.html', {'form': form, 'title': 'Создать схему'})
-
+    return render(
+        request,
+        'patterns/pattern_detail.html',
+        context
+    )
 
 @login_required
 def pattern_edit(request, pk):
@@ -274,7 +272,6 @@ def profile(request):
     return render(request, 'patterns/profile.html', context)
 
 @login_required
-@login_required
 def pattern_create(request):
     if request.method == 'POST':
         form = PatternCreateForm(request.POST)
@@ -285,7 +282,13 @@ def pattern_create(request):
             return redirect('pattern_editor', pk=pattern.pk)
     else:
         form = PatternCreateForm()
-    return render(request, 'patterns/pattern_create.html', {'form': form})
+
+    return render(
+        request,
+        'patterns/pattern_create.html',
+        {'form': form}
+    )
+
 
 @login_required
 def pattern_editor(request, pk):
