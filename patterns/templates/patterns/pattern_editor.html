@@ -62,11 +62,20 @@
     </div>
 </div>
 
+
+{{ grid_data|json_script:"grid-data" }}
+
 <script>
 const WIDTH = {{ pattern.grid_width }};
 const HEIGHT = {{ pattern.grid_height }};
-let gridData = {{ grid_data_json|safe }};
-if (!gridData.cells) gridData = { cells: gridData };
+
+let gridData = JSON.parse(
+    document.getElementById('grid-data').textContent
+);
+
+if (!gridData.cells) {
+    gridData = { cells: {} };
+}
 
 let selectedCode = '';
 let cellSize = 32;
@@ -79,8 +88,8 @@ const ctx = canvas.getContext('2d');
 const symbolImages = {};
 {% for symbol in symbols %}
     {% if symbol.icon %}
-        symbolImages['{{ symbol.code }}'] = new Image();
-        symbolImages['{{ symbol.code }}'].src = '{{ symbol.icon.url }}';
+        symbolImages['{{ symbol.code|escapejs }}'] = new Image();
+        symbolImages['{{ symbol.code|escapejs }}'].src = '{{ symbol.icon.url|escapejs }}';
     {% endif %}
 {% endfor %}
 

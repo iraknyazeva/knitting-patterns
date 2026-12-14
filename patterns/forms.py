@@ -33,32 +33,43 @@ class ConfirmEmailForm(forms.Form):
         widget=forms.TextInput(attrs={'placeholder': '6 цифр', 'autocomplete': 'off'})
     )
 
+
 class PatternForm(forms.ModelForm):
     class Meta:
         model = Pattern
         fields = [
             'title',
             'description',
-            'technique',
             'product_type',
-            'grid_width',
-            'grid_height',
             'is_public',
         ]
         widgets = {
             'description': forms.Textarea(attrs={'rows': 4}),
         }
-        
+
+
 class PatternCreateForm(forms.ModelForm):
+    grid_width = forms.IntegerField(
+        label='Ширина сетки (столбцы)',
+        min_value=1,
+        initial=30,
+    )
+
+    grid_height = forms.IntegerField(
+        label='Высота сетки (ряды)',
+        min_value=1,
+        initial=40,
+    )
+
     class Meta:
         model = Pattern
         fields = [
             'title',
             'description',
-            'technique',
-            'product_type',
             'grid_width',
             'grid_height',
+            'technique',
+            'product_type',
             'is_public',
         ]
         widgets = {
@@ -68,8 +79,12 @@ class PatternCreateForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['title'].required = True
-        self.fields['grid_width'].required = True
-        self.fields['grid_height'].required = True
-        self.fields['technique'].required = True
-        self.fields['product_type'].required = True
+
+        for field in [
+            'title',
+            'grid_width',
+            'grid_height',
+            'technique',
+            'product_type',
+        ]:
+            self.fields[field].required = True

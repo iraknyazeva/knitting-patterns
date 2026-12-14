@@ -29,6 +29,18 @@ import json
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.cache import never_cache
 
+import logging
+from uuid import uuid4
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+
+from .editor import (
+    get_symbols,
+    validate_grid_data,
+    build_preview,
+)
+
 @login_required
 @require_http_methods(['GET', 'POST'])
 def pattern_delete(request, pk):
@@ -350,33 +362,122 @@ def pattern_create(request):
     )
 
 
-@login_required
-def pattern_editor(request, pk):
-    pattern = get_object_or_404(Pattern, pk=pk, author=request.user)
 
-    if pattern.technique == 'knitting':
-        symbols = Symbol.objects.filter(is_active=True, technique='knitting').order_by('order', 'name')
-    elif pattern.technique == 'crochet':
-        symbols = Symbol.objects.filter(is_active=True, technique='crochet').order_by('order', 'name')
-    else:
-        symbols = Symbol.objects.none()
+@login_required
+@require_http_methods(['GET', 'POST'])
+def pattern_editor(request, pk):
 
     if request.method == 'POST':
+        storage = None
+        new_name = None
+
         try:
             data = json.loads(request.body)
-            pattern.grid_data = data.get('grid_data', {})
-            pattern.save()
 
-            # генерируем превью
-            generate_preview(pattern)
+            if not isinstance(data, dict):
+                raise ValidationError(
+                    'Некорректный формат запроса.'
+                )
+
+            with transaction.atomic():
+
+                pattern = get_object_or_404(
+                    Pattern.objects.select_for_update(),
+                    pk=pk,
+                    author=request.user
+                )
+
+                grid_data = validate_grid_data(
+                    pattern,
+                    data.get('grid_data')
+                )
+
+                preview = build_preview(
+                    pattern,
+                    grid_data
+                )
+
+                old_name = pattern.preview_image.name
+                storage = pattern.preview_image.storage
+
+                pattern.grid_data = grid_data
+
+                pattern.preview_image.save(
+                    f'preview_{pattern.pk}_{uuid4().hex}.png',
+                    preview,
+                    save=False
+                )
+
+                new_name = pattern.preview_image.name
+
+                pattern.save(update_fields=[
+                    'grid_data',
+                    'preview_image',
+                    'updated_at',
+                ])
+
+                if old_name and old_name != new_name:
+                    transaction.on_commit(
+                        lambda: storage.delete(old_name),
+                        robust=True
+                    )
 
             return JsonResponse({'status': 'ok'})
-        except Exception as e:
-            return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+
+        except Http404:
+            raise
+
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return JsonResponse({
+                'status': 'error',
+                'message': 'Некорректный формат JSON.',
+            }, status=400)
+
+        except ValidationError as error:
+            return JsonResponse({
+                'status': 'error',
+                'message': ' '.join(error.messages),
+            }, status=400)
+
+        except Exception:
+            if storage and new_name:
+                try:
+                    storage.delete(new_name)
+                except OSError:
+                    pass
+
+            logging.getLogger(__name__).exception(
+                'Ошибка сохранения схемы'
+            )
+
+            return JsonResponse({
+                'status': 'error',
+                'message': 'Не удалось сохранить схему.',
+            }, status=500)
+
+    pattern = get_object_or_404(
+        Pattern,
+        pk=pk,
+        author=request.user
+    )
+
+    raw_data = pattern.grid_data or {}
+
+    if not isinstance(raw_data, dict):
+        raw_data = {}
+
+    if 'cells' not in raw_data:
+        raw_data = {'cells': raw_data}
 
     context = {
         'pattern': pattern,
-        'symbols': symbols,
-        'grid_data_json': json.dumps(pattern.grid_data or {}),
+        'symbols': get_symbols(pattern),
+        'grid_data': raw_data,
     }
-    return render(request, 'patterns/pattern_editor.html', context)
+
+    return render(
+        request,
+        'patterns/pattern_editor.html',
+        context
+    )
+
