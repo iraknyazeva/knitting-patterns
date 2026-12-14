@@ -11,7 +11,7 @@
         </p>
 
         {% if pattern.preview_image %}
-            <img src="{{ pattern.preview_image.url }}" alt="{{ pattern.title }}" style="max-width: 100%; border-radius: 8px; margin-bottom: 1.5rem;">
+            <img src="{% url 'pattern_preview' pattern.pk %}" alt="{{ pattern.title }}" style="max-width: 100%; border-radius: 8px; margin-bottom: 1.5rem;">
         {% else %}
             <p style="color: #999;">Превью ещё не создано. Сохраните схему в редакторе.</p>
         {% endif %}
@@ -35,7 +35,7 @@
             <p style="margin-top: 1.5rem;"><a href="{% url 'login' %}">Войдите</a>, чтобы лайкать и скачивать схемы.</p>
         {% endif %}
 
-        HTML{% if user.is_authenticated and user == pattern.author %}
+        {% if user.is_authenticated and user == pattern.author %}
             <div style="margin-top: 1.5rem;">
                 <a href="{% url 'pattern_editor' pattern.pk %}" class="btn">Продолжить редактирование</a>
                 <a href="{% url 'pattern_edit' pattern.pk %}" class="btn btn-secondary" style="margin-left: 0.5rem;">Изменить описание</a>

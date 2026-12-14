@@ -192,3 +192,54 @@ details[open] summary span {
 details summary {
     user-select: none;
 }
+
+/* Кнопка удаления */
+
+.btn-danger {
+    background-color: #C17C74;
+    color: #ffffff;
+}
+
+.btn-danger:hover {
+    background-color: #A9655D;
+    color: #ffffff;
+}
+
+/* Навигационное меню */
+
+header nav {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+}
+
+header nav a {
+    margin: 0;
+}
+
+/* Кнопка выхода из аккаунта */
+
+header nav .logout-form {
+    display: inline-flex;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+}
+
+header nav .logout-button {
+    display: inline-block;
+    background: transparent;
+    border: none;
+    color: #F7F3EE;
+    font: inherit;
+    margin: 0;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+header nav .logout-button:hover {
+    text-decoration: underline;
+}
+

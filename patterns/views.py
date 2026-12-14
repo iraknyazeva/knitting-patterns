@@ -21,12 +21,39 @@ from django.db.models import Sum, Q, F
 from .forms import PatternForm
 from .forms import PatternCreateForm
 
-from django.http import JsonResponse
+from django.http import JsonResponse, FileResponse, Http404
 from PIL import Image, ImageDraw, ImageFont
 import io
 from django.core.files.base import ContentFile
 import json
+from django.views.decorators.http import require_http_methods
+from django.views.decorators.cache import never_cache
 
+@login_required
+@require_http_methods(['GET', 'POST'])
+def pattern_delete(request, pk):
+    pattern = get_object_or_404(
+        Pattern,
+        pk=pk,
+        author=request.user
+    )
+
+    if request.method == 'POST':
+        pattern.delete()
+
+        messages.success(
+            request,
+            'Схема успешно удалена.'
+        )
+
+        return redirect('profile')
+
+    return render(
+        request,
+        'patterns/pattern_confirm_delete.html',
+        {'pattern': pattern}
+    )
+    
 def generate_preview(pattern):
     cell_size = 40
     max_side = 1600
@@ -95,7 +122,7 @@ class CustomLoginView(LoginView):
 
 class CustomLogoutView(LogoutView):
     next_page = reverse_lazy('home')
-    http_method_names = ['get', 'post', 'options']
+    http_method_names = ['post', 'options']
 
 def register(request):
     if request.user.is_authenticated:
@@ -167,13 +194,19 @@ def confirm_email(request):
     return render(request, 'patterns/accounts/confirm_email.html', {'form': form})
 
 def pattern_list(request):
-    patterns = Pattern.objects.filter(is_public=True).select_related('author')
+    patterns = (
+        Pattern.objects
+        .filter(is_public=True)
+        .select_related('author')
+        .order_by('-created_at', '-pk')
+    )
 
-    technique = request.GET.get('technique')
-    product_type = request.GET.get('product_type')
+    technique = request.GET.get('technique', '')
+    product_type = request.GET.get('product_type', '')
 
     if technique:
         patterns = patterns.filter(technique=technique)
+
     if product_type:
         patterns = patterns.filter(product_type=product_type)
 
@@ -188,7 +221,12 @@ def pattern_list(request):
         'technique_choices': Pattern.TECHNIQUE_CHOICES,
         'product_type_choices': Pattern.PRODUCT_TYPE_CHOICES,
     }
-    return render(request, 'patterns/pattern_list.html', context)
+
+    return render(
+        request,
+        'patterns/pattern_list.html',
+        context
+    )
 
 
 
@@ -220,6 +258,38 @@ def pattern_detail(request, pk):
         'patterns/pattern_detail.html',
         context
     )
+    
+
+@never_cache
+@require_http_methods(['GET', 'HEAD'])
+def pattern_preview(request, pk):
+    available_patterns = Pattern.objects.filter(
+        is_public=True
+    )
+
+    if request.user.is_authenticated:
+        available_patterns = Pattern.objects.filter(
+            Q(is_public=True) | Q(author=request.user)
+        )
+
+    pattern = get_object_or_404(
+        available_patterns,
+        pk=pk
+    )
+
+    if not pattern.preview_image:
+        raise Http404('Изображение не найдено')
+
+    try:
+        image_file = pattern.preview_image.open('rb')
+    except FileNotFoundError:
+        raise Http404('Изображение не найдено')
+
+    return FileResponse(
+        image_file,
+        content_type='image/png'
+    )
+
 
 @login_required
 def pattern_edit(request, pk):
@@ -233,16 +303,6 @@ def pattern_edit(request, pk):
     else:
         form = PatternForm(instance=pattern)
     return render(request, 'patterns/pattern_form.html', {'form': form, 'title': 'Редактировать схему', 'pattern': pattern})
-
-
-@login_required
-def pattern_delete(request, pk):
-    pattern = get_object_or_404(Pattern, pk=pk, author=request.user)
-    if request.method == 'POST':
-        pattern.delete()
-        messages.success(request, 'Схема удалена.')
-        return redirect('home')
-    return render(request, 'patterns/pattern_confirm_delete.html', {'pattern': pattern})
 
 @login_required
 def profile(request):
