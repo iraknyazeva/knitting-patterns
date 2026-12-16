@@ -6,13 +6,11 @@ from .models import (
     Favorite,
     Comment,
     Follow,
-    Profile,
-    EmailVerification
+    Profile
 )
 
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
-from django.db import transaction
 from django.http import FileResponse, Http404
 from django.core.exceptions import PermissionDenied
 from django.urls import path, reverse
@@ -23,60 +21,6 @@ admin.site.site_header = 'Knitting Patterns — администрировани
 admin.site.site_title = 'Knitting Patterns'
 
 admin.site.index_title = 'Управление сайтом'
-
-@admin.register(EmailVerification)
-class EmailVerificationAdmin(admin.ModelAdmin):
-
-    list_display = (
-        'user',
-        'creation_date',
-        'confirmation_status',
-        'attempts'
-    )
-
-    list_filter = (
-        'is_used',
-        'created_at'
-    )
-
-    search_fields = (
-        'user__username',
-        'user__email'
-    )
-
-    readonly_fields = (
-        'user',
-        'created_at',
-        'is_used',
-        'attempts'
-    )
-
-    fields = readonly_fields
-
-    @admin.display(
-        description='Дата отправки',
-        ordering='created_at'
-    )
-    def creation_date(self, obj):
-
-        return obj.created_at
-
-    @admin.display(description='Статус', boolean=True)
-    def confirmation_status(self, obj):
-
-        return obj.is_used
-
-    def has_add_permission(self, request):
-
-        return False
-
-    def has_change_permission(self, request, obj=None):
-
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-
-        return False
 
 @admin.register(Symbol)
 class SymbolAdmin(admin.ModelAdmin):
@@ -397,33 +341,15 @@ class FollowAdmin(admin.ModelAdmin):
 
 @admin.register(Profile)
 class ProfileAdmin(admin.ModelAdmin):
+    list_display = ('user', 'location', 'website')
+    search_fields = ('user__username', 'bio')
 
-    list_display = (
-        'user',
-        'location',
-        'website',
-        'pending_email_confirmation'
-    )
-
-    list_filter = (
-        'pending_email_confirmation',
-    )
-
-    search_fields = (
-        'user__username',
-        'bio'
-    )
-
-    readonly_fields = (
-        'pending_email_confirmation',
-    )
 
 admin.site.unregister(User)
 
 
 @admin.register(User)
 class CustomUserAdmin(UserAdmin):
-
     list_display = (
         'username',
         'email',
@@ -436,87 +362,24 @@ class CustomUserAdmin(UserAdmin):
         'is_active',
         'is_staff',
         'is_superuser',
-        'profile__pending_email_confirmation'
     )
 
-    search_fields = (
-        'username',
-        'email'
-    )
+    search_fields = ('username', 'email')
+    ordering = ('-date_joined',)
 
-    ordering = (
-        '-date_joined',
-    )
-
-    actions = [
-        'block_accounts',
-        'activate_accounts'
-    ]
-
-    def get_queryset(self, request):
-
-        return (
-            super()
-            .get_queryset(request)
-            .select_related('profile')
-        )
+    actions = ['block_accounts', 'activate_accounts']
 
     @admin.display(description='Статус аккаунта')
     def account_status(self, obj):
-
-        if obj.is_active:
-            return 'Активен'
-
-        profile = getattr(obj, 'profile', None)
-
-        if profile and profile.pending_email_confirmation:
-            return 'Ожидает подтверждения'
-
-        return 'Заблокирован'
-
-    def save_model(self, request, obj, form, change):
-
-        super().save_model(
-            request, obj, form, change
-        )
-
-        if change and 'is_active' in form.changed_data:
-
-            Profile.objects.filter(
-                user=obj
-            ).update(
-                pending_email_confirmation=False
-            )
-
-        if change and 'email' in form.changed_data:
-
-            EmailVerification.objects.filter(
-                user=obj,
-                is_used=False
-            ).delete()
+        return 'Активен' if obj.is_active else 'Заблокирован'
 
     @admin.action(description='Заблокировать выбранные аккаунты')
     def block_accounts(self, request, queryset):
-
-        user_ids = list(
+        updated = (
             queryset
             .exclude(pk=request.user.pk)
-            .values_list('pk', flat=True)
+            .update(is_active=False)
         )
-
-        with transaction.atomic():
-
-            updated = User.objects.filter(
-                pk__in=user_ids
-            ).update(
-                is_active=False
-            )
-
-            Profile.objects.filter(
-                user_id__in=user_ids
-            ).update(
-                pending_email_confirmation=False
-            )
 
         self.message_user(
             request,
@@ -525,15 +388,7 @@ class CustomUserAdmin(UserAdmin):
 
     @admin.action(description='Активировать заблокированные аккаунты')
     def activate_accounts(self, request, queryset):
-
-        updated = (
-            queryset
-            .filter(is_active=False)
-            .exclude(
-                profile__pending_email_confirmation=True
-            )
-            .update(is_active=True)
-        )
+        updated = queryset.filter(is_active=False).update(is_active=True)
 
         self.message_user(
             request,

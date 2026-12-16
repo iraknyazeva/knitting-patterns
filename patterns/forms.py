@@ -143,32 +143,6 @@ class RegisterForm(UserCreationForm):
         return email
 
 
-class ConfirmEmailForm(forms.Form):
-
-    code = forms.RegexField(
-
-        regex=r'\A[0-9]{6}\Z',
-
-        label='Код подтверждения',
-
-        max_length=6,
-
-        widget=forms.TextInput(
-            attrs={
-                'placeholder': '000000',
-                'autocomplete': 'one-time-code',
-                'inputmode': 'numeric',
-            }
-        ),
-
-        error_messages={
-            'required': 'Введите код подтверждения.',
-            'invalid': 'Код должен состоять из шести цифр.',
-            'max_length': 'Код должен состоять из шести цифр.',
-        }
-    )
-
-
 class LoginForm(AuthenticationForm):
 
     error_messages = {

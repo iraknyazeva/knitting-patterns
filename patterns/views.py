@@ -3,10 +3,7 @@ from django.contrib.auth import login
 from django.contrib.auth.views import LoginView, LogoutView
 from django.contrib import messages
 from django.urls import reverse, reverse_lazy
-from django.core.mail import send_mail
-from django.conf import settings
-from .forms import RegisterForm, ConfirmEmailForm
-from .models import EmailVerification
+from .forms import RegisterForm
 
 from django.shortcuts import get_object_or_404
 from django.core.paginator import Paginator
@@ -43,8 +40,6 @@ from .forms import CommentForm
 from django.utils import timezone
 from django.utils.text import slugify
 
-from datetime import timedelta
-from hmac import compare_digest
 from django.db import IntegrityError
 from .forms import LoginForm
 
@@ -141,241 +136,74 @@ def generate_preview(pattern):
 def home(request):
     return render(request, 'patterns/home.html')
 
-MAX_CODE_ATTEMPTS = 5
-RESEND_INTERVAL = 60
-MAX_EMAILS_PER_HOUR = 5
-
-
-class VerificationMailError(Exception):
-    pass
-
-
-def pending_email_user(request, lock=False):
-
-    user_id = request.session.get(
-        'verification_user_id'
-    )
-
-    if not user_id:
-        return None
-
-    users = User.objects.filter(
-        pk=user_id,
-        is_active=False,
-        profile__pending_email_confirmation=True
-    )
-
-    if lock:
-        users = users.select_for_update()
-
-    return users.first()
-
-
-def issue_email_code(user):
-
-    now = timezone.now()
-
-    verifications = EmailVerification.objects.filter(
-        user=user
-    )
-
-    if verifications.filter(
-        created_at__gt=(
-            now - timedelta(seconds=RESEND_INTERVAL)
-        )
-    ).exists():
-
-        return (
-            'Повторно отправить код можно '
-            'через 60 секунд после последней отправки.'
-        )
-
-    recent_verifications = verifications.filter(
-        created_at__gt=now - timedelta(hours=1)
-    )
-
-    if recent_verifications.count() >= MAX_EMAILS_PER_HOUR:
-
-        return (
-            'Превышено количество отправок кода. '
-            'Попробуйте позже.'
-        )
-
-    previous_codes = set(
-        recent_verifications.values_list(
-            'code',
-            flat=True
-        )
-    )
-
-    code = EmailVerification.generate_code()
-
-    while code in previous_codes:
-
-        code = EmailVerification.generate_code()
-
-    EmailVerification.objects.create(
-        user=user,
-        code=code
-    )
-
-    try:
-
-        sent = send_mail(
-            subject='Код подтверждения — Knitting Patterns',
-            message=(
-                f'Ваш код подтверждения: {code}\n\n'
-                'Код действителен 15 минут.'
-            ),
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[user.email],
-            fail_silently=False
-        )
-
-    except Exception as exc:
-
-        raise VerificationMailError() from exc
-
-    if sent != 1:
-
-        raise VerificationMailError()
-
-    return None
-
-
 class CustomLoginView(LoginView):
-
     template_name = 'patterns/accounts/login.html'
-
     authentication_form = LoginForm
-
     redirect_authenticated_user = True
-
-    def form_invalid(self, form):
-
-        username = form.cleaned_data.get('username')
-        password = form.cleaned_data.get('password')
-
-        if username and password:
-
-            pending_user = User.objects.filter(
-                username=username,
-                is_active=False,
-                profile__pending_email_confirmation=True
-            ).first()
-
-            if (
-                pending_user is not None
-                and pending_user.check_password(password)
-            ):
-
-                self.request.session.cycle_key()
-
-                self.request.session[
-                    'verification_user_id'
-                ] = pending_user.pk
-
-                messages.warning(
-                    self.request,
-                    'Сначала подтвердите электронную почту.'
-                )
-
-                return redirect('confirm_email')
-
-        return super().form_invalid(form)
 
 
 class CustomLogoutView(LogoutView):
-
     next_page = reverse_lazy('home')
-
     http_method_names = ['post', 'options']
 
 
 @never_cache
 @require_http_methods(['GET', 'HEAD', 'POST'])
 def register(request):
-
     if request.user.is_authenticated:
-
         return redirect('home')
 
     if request.method == 'POST':
-
         form = RegisterForm(request.POST)
 
         if form.is_valid():
-
             try:
-
                 with transaction.atomic():
-
                     user = form.save(commit=False)
-
-                    user.is_active = False
-
+                    user.is_active = True
                     user.save()
 
-                    profile, _ = Profile.objects.get_or_create(
-                        user=user
-                    )
-
-                    profile.pending_email_confirmation = True
-
-                    profile.save(
-                        update_fields=[
-                            'pending_email_confirmation'
-                        ]
-                    )
-
-                    issue_email_code(user)
-
-            except VerificationMailError:
-
-                form.add_error(
-                    None,
-                    'Не удалось отправить код подтверждения. '
-                    'Попробуйте зарегистрироваться позже.'
-                )
-
             except IntegrityError:
+                username_exists = User.objects.filter(
+                    username__iexact=form.cleaned_data.get('username', '')
+                ).exists()
 
-                if User.objects.filter(
-                    username__iexact=form.cleaned_data.get(
-                        'username', ''
-                    )
-                ).exists():
+                email_exists = User.objects.filter(
+                    email__iexact=form.cleaned_data.get('email', '')
+                ).exists()
 
+                if username_exists:
                     form.add_error(
                         'username',
                         'Пользователь с таким именем уже существует.'
                     )
 
-                else:
+                if email_exists:
+                    form.add_error(
+                        'email',
+                        'Такая электронная почта уже зарегистрирована.'
+                    )
 
+                if not username_exists and not email_exists:
                     form.add_error(
                         None,
-                        'Не удалось завершить регистрацию. '
-                        'Попробуйте ещё раз.'
+                        'Не удалось завершить регистрацию. Попробуйте ещё раз.'
                     )
 
             else:
-
-                request.session.cycle_key()
-
-                request.session[
-                    'verification_user_id'
-                ] = user.pk
+                login(
+                    request,
+                    user,
+                    backend='django.contrib.auth.backends.ModelBackend'
+                )
 
                 messages.success(
                     request,
-                    'Код отправлен на вашу электронную почту.'
+                    'Регистрация успешно завершена! Добро пожаловать.'
                 )
 
-                return redirect('confirm_email')
-
+                return redirect('home')
     else:
-
         form = RegisterForm()
 
     return render(
@@ -383,231 +211,6 @@ def register(request):
         'patterns/accounts/register.html',
         {'form': form}
     )
-
-
-@never_cache
-@require_http_methods(['GET', 'HEAD', 'POST'])
-def confirm_email(request):
-
-    if request.user.is_authenticated:
-
-        return redirect('home')
-
-    user = pending_email_user(request)
-
-    if user is None:
-
-        request.session.pop(
-            'verification_user_id',
-            None
-        )
-
-        messages.warning(
-            request,
-            'Войдите в аккаунт, чтобы продолжить подтверждение.'
-        )
-
-        return redirect('login')
-
-    form = ConfirmEmailForm(
-        request.POST if request.method == 'POST' else None
-    )
-
-    if request.method == 'POST' and form.is_valid():
-
-        verified_user = None
-
-        with transaction.atomic():
-
-            user = pending_email_user(
-                request,
-                lock=True
-            )
-
-            if user is None:
-
-                request.session.pop(
-                    'verification_user_id',
-                    None
-                )
-
-                return redirect('login')
-
-            verification = (
-                EmailVerification.objects
-                .filter(user=user)
-                .order_by('-created_at', '-pk')
-                .first()
-            )
-
-            if (
-                verification is None
-                or verification.is_used
-            ):
-
-                form.add_error(
-                    'code',
-                    'Запросите новый код подтверждения.'
-                )
-
-            elif verification.is_expired():
-
-                form.add_error(
-                    'code',
-                    'Срок действия кода истёк. '
-                    'Запросите новый код.'
-                )
-
-            elif verification.attempts >= MAX_CODE_ATTEMPTS:
-
-                form.add_error(
-                    'code',
-                    'Количество попыток исчерпано. '
-                    'Запросите новый код.'
-                )
-
-            elif not compare_digest(
-                verification.code,
-                form.cleaned_data['code']
-            ):
-
-                verification.attempts += 1
-
-                verification.save(
-                    update_fields=['attempts']
-                )
-
-                remaining = (
-                    MAX_CODE_ATTEMPTS
-                    - verification.attempts
-                )
-
-                if remaining > 0:
-
-                    form.add_error(
-                        'code',
-                        f'Неверный код. '
-                        f'Осталось попыток: {remaining}.'
-                    )
-
-                else:
-
-                    form.add_error(
-                        'code',
-                        'Количество попыток исчерпано. '
-                        'Запросите новый код.'
-                    )
-
-            else:
-
-                verification.is_used = True
-
-                verification.save(
-                    update_fields=['is_used']
-                )
-
-                user.is_active = True
-
-                user.save(
-                    update_fields=['is_active']
-                )
-
-                profile = user.profile
-
-                profile.pending_email_confirmation = False
-
-                profile.save(
-                    update_fields=[
-                        'pending_email_confirmation'
-                    ]
-                )
-
-                verified_user = user
-
-        if verified_user is not None:
-
-            request.session.pop(
-                'verification_user_id',
-                None
-            )
-
-            login(
-                request,
-                verified_user,
-                backend='django.contrib.auth.backends.ModelBackend'
-            )
-
-            messages.success(
-                request,
-                'Email подтверждён! Добро пожаловать.'
-            )
-
-            return redirect('home')
-
-    return render(
-        request,
-        'patterns/accounts/confirm_email.html',
-        {
-            'form': form,
-            'email': user.email,
-        }
-    )
-
-
-@never_cache
-@require_POST
-def resend_email_code(request):
-
-    if request.user.is_authenticated:
-
-        return redirect('home')
-
-    try:
-
-        with transaction.atomic():
-
-            user = pending_email_user(
-                request,
-                lock=True
-            )
-
-            if user is None:
-
-                request.session.pop(
-                    'verification_user_id',
-                    None
-                )
-
-                messages.warning(
-                    request,
-                    'Войдите в аккаунт, чтобы продолжить.'
-                )
-
-                return redirect('login')
-
-            error = issue_email_code(user)
-
-    except VerificationMailError:
-
-        messages.error(
-            request,
-            'Не удалось отправить код. Попробуйте позже.'
-        )
-
-    else:
-
-        if error:
-
-            messages.warning(request, error)
-
-        else:
-
-            messages.success(
-                request,
-                'Новый код отправлен на вашу электронную почту.'
-            )
-
-    return redirect('confirm_email')
 
 def search_patterns_by_title(patterns, query):
 

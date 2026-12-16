@@ -12,8 +12,6 @@ urlpatterns = [
     path('login/', views.CustomLoginView.as_view(), name='login'),
     path('logout/', views.CustomLogoutView.as_view(), name='logout'),
     path('register/', views.register, name='register'),
-    path('confirm-email/', views.confirm_email, name='confirm_email'),
-    path('confirm-email/resend/', views.resend_email_code, name='resend_email_code'),
 
     path('patterns/create/', views.pattern_create, name='pattern_create'),
     path('patterns/<int:pk>/editor/', views.pattern_editor, name='pattern_editor'),
