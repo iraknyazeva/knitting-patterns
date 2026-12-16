@@ -6,6 +6,7 @@ import random
 import string
 from django.utils import timezone
 from datetime import timedelta
+import secrets
 
 class Symbol(models.Model):
     name = models.CharField('Название', max_length=100)
@@ -238,22 +239,56 @@ class Profile(models.Model):
     avatar = models.ImageField(upload_to='avatars/', blank=True, null=True)
     website = models.URLField('Сайт / соцсети', blank=True)
     location = models.CharField('Город', max_length=100, blank=True)
+    pending_email_confirmation = models.BooleanField(
+        'Ожидает подтверждения Email',
+        default=False
+    )
 
     def __str__(self):
         return self.user.username
 
 class EmailVerification(models.Model):
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='email_verifications')
-    code = models.CharField('Код', max_length=6)
-    created_at = models.DateTimeField(auto_now_add=True)
-    is_used = models.BooleanField(default=False)
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='email_verifications'
+    )
+
+    code = models.CharField(
+        'Код',
+        max_length=6
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    is_used = models.BooleanField(
+        default=False
+    )
+
+    attempts = models.PositiveIntegerField(
+        'Количество попыток',
+        default=0
+    )
+
+    class Meta:
+        verbose_name = 'Подтверждение Email'
+        verbose_name_plural = 'Подтверждения Email'
 
     def is_expired(self):
-        return timezone.now() > self.created_at + timedelta(minutes=15)
+
+        return (
+            timezone.now()
+            > self.created_at + timedelta(minutes=15)
+        )
 
     def __str__(self):
-        return f'{self.user.username} — {self.code}'
+
+        return self.user.username
 
     @staticmethod
     def generate_code():
-        return ''.join(random.choices(string.digits, k=6))
+
+        return f'{secrets.randbelow(1000000):06d}'

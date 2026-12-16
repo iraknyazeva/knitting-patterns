@@ -1,15 +1,94 @@
 {% extends 'patterns/base.html' %}
 
-{% block title %}Подтверждение email{% endblock %}
+{% block title %}Подтверждение Email{% endblock %}
 
 {% block content %}
-    <div class="card" style="max-width: 400px; margin: 2rem auto;">
-        <h1>Подтверждение email</h1>
-        <p>Введите 6-значный код из письма.</p>
-        <form method="post">
-            {% csrf_token %}
-            {{ form.as_p }}
-            <button type="submit" class="btn">Подтвердить</button>
-        </form>
+
+<div class="card account-card confirmation-card">
+
+    <div class="confirmation-icon" aria-hidden="true">
+
+        <svg
+            width="28"
+            height="28"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+        >
+            <rect
+                x="3"
+                y="5"
+                width="18"
+                height="14"
+                rx="2"
+            />
+            <path d="m3 7 9 6 9-6"/>
+        </svg>
+
     </div>
+
+    <h1>Подтверждение Email</h1>
+
+    <p class="account-description">
+
+        Введите шестизначный код,
+        отправленный на вашу электронную почту.
+
+    </p>
+
+    <p class="confirmation-email">
+        {{ email }}
+    </p>
+
+    <form
+        method="post"
+        action="{% url 'confirm_email' %}"
+        class="account-form"
+        novalidate
+    >
+
+        {% csrf_token %}
+
+        {% include 'patterns/accounts/form_fields.html' %}
+
+        <p class="account-code-hint">
+            Код действителен 15 минут.
+        </p>
+
+        <button
+            type="submit"
+            class="btn account-submit"
+        >
+            Подтвердить
+        </button>
+
+    </form>
+
+    <div class="account-resend">
+
+        <p>Не получили письмо?</p>
+
+        <form
+            method="post"
+            action="{% url 'resend_email_code' %}"
+        >
+
+            {% csrf_token %}
+
+            <button
+                type="submit"
+                class="account-resend-button"
+            >
+                Отправить код повторно
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
 {% endblock %}

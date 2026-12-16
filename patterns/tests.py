@@ -15,6 +15,10 @@ from PIL import Image
 from django.core.files.base import ContentFile
 from django.test import override_settings
 
+from datetime import timedelta
+from unittest.mock import patch
+from django.utils import timezone
+from .models import EmailVerification, Profile
 
 class PatternSocialTests(TestCase):
 
@@ -1227,3 +1231,563 @@ class PatternDownloadTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 405)
+        
+class AccountTests(TestCase):
+
+    def setUp(self):
+
+        mail_patcher = patch(
+            'patterns.views.send_mail',
+            return_value=1
+        )
+
+        self.mail_mock = mail_patcher.start()
+
+        self.addCleanup(
+            mail_patcher.stop
+        )
+
+        self.register_url = reverse('register')
+        self.login_url = reverse('login')
+        self.confirm_url = reverse('confirm_email')
+        self.resend_url = reverse('resend_email_code')
+
+        self.data = {
+            'username': 'test_reader',
+            'email': 'reader@example.com',
+            'password1': 'Maple!Rope73-Sea',
+            'password2': 'Maple!Rope73-Sea',
+        }
+
+    def create_pending_user(self):
+
+        response = self.client.post(
+            self.register_url,
+            self.data
+        )
+
+        self.assertRedirects(
+            response,
+            self.confirm_url
+        )
+
+        return User.objects.get(
+            username=self.data['username']
+        )
+
+    def test_required_registration_fields(self):
+
+        response = self.client.post(
+            self.register_url,
+            {}
+        )
+
+        self.assertEqual(
+            response.status_code,
+            200
+        )
+
+        errors = response.context['form'].errors
+
+        for field in self.data:
+
+            self.assertIn(field, errors)
+
+    def test_duplicate_username_and_email(self):
+
+        User.objects.create_user(
+            username='TEST_READER',
+            email='READER@example.com',
+            password='Another!Password73'
+        )
+
+        response = self.client.post(
+            self.register_url,
+            self.data
+        )
+
+        errors = response.context['form'].errors
+
+        self.assertIn(
+            'Пользователь с таким именем уже существует.',
+            errors['username']
+        )
+
+        self.assertIn(
+            'Такая электронная почта уже зарегистрирована.',
+            errors['email']
+        )
+
+    def test_password_mismatch(self):
+
+        data = {
+            **self.data,
+            'password2': 'Different!Password73'
+        }
+
+        response = self.client.post(
+            self.register_url,
+            data
+        )
+
+        self.assertIn(
+            'Пароли не совпадают.',
+            response.context['form'].errors['password2']
+        )
+
+    def test_weak_password(self):
+
+        data = {
+            **self.data,
+            'password1': '123456',
+            'password2': '123456'
+        }
+
+        response = self.client.post(
+            self.register_url,
+            data
+        )
+
+        self.assertIn(
+            'password2',
+            response.context['form'].errors
+        )
+
+        self.assertFalse(
+            User.objects.filter(
+                username=self.data['username']
+            ).exists()
+        )
+
+    def test_invalid_email(self):
+
+        response = self.client.post(
+            self.register_url,
+            {
+                **self.data,
+                'email': 'incorrect-email'
+            }
+        )
+
+        self.assertIn(
+            'Введите корректный Email.',
+            response.context['form'].errors['email']
+        )
+
+    def test_registration_creates_pending_user(self):
+
+        user = self.create_pending_user()
+
+        self.assertFalse(user.is_active)
+
+        self.assertTrue(
+            user.profile.pending_email_confirmation
+        )
+
+        self.assertTrue(
+            EmailVerification.objects.filter(
+                user=user
+            ).exists()
+        )
+
+        self.mail_mock.assert_called_once()
+
+    def test_confirmation_activates_user(self):
+
+        user = self.create_pending_user()
+
+        verification = EmailVerification.objects.get(
+            user=user
+        )
+
+        response = self.client.post(
+            self.confirm_url,
+            {'code': verification.code}
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('home')
+        )
+
+        user.refresh_from_db()
+
+        verification.refresh_from_db()
+
+        self.assertTrue(user.is_active)
+
+        self.assertTrue(verification.is_used)
+
+        self.assertFalse(
+            Profile.objects.get(
+                user=user
+            ).pending_email_confirmation
+        )
+
+        self.assertEqual(
+            self.client.session['_auth_user_id'],
+            str(user.pk)
+        )
+
+    def test_expired_code_and_resend(self):
+
+        user = self.create_pending_user()
+
+        old_verification = EmailVerification.objects.get(
+            user=user
+        )
+
+        EmailVerification.objects.filter(
+            pk=old_verification.pk
+        ).update(
+            created_at=(
+                timezone.now()
+                - timedelta(minutes=16)
+            )
+        )
+
+        response = self.client.post(
+            self.confirm_url,
+            {'code': old_verification.code}
+        )
+
+        self.assertContains(
+            response,
+            'Срок действия кода истёк.'
+        )
+
+        response = self.client.post(
+            self.resend_url
+        )
+
+        self.assertRedirects(
+            response,
+            self.confirm_url
+        )
+
+        new_verification = (
+            EmailVerification.objects
+            .filter(user=user)
+            .latest('pk')
+        )
+
+        self.assertNotEqual(
+            old_verification.code,
+            new_verification.code
+        )
+
+        response = self.client.post(
+            self.confirm_url,
+            {'code': old_verification.code}
+        )
+
+        self.assertContains(
+            response,
+            'Неверный код.'
+        )
+
+        response = self.client.post(
+            self.confirm_url,
+            {'code': new_verification.code}
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('home')
+        )
+
+    def test_resend_interval(self):
+
+        user = self.create_pending_user()
+
+        response = self.client.post(
+            self.resend_url
+        )
+
+        self.assertRedirects(
+            response,
+            self.confirm_url
+        )
+
+        self.assertEqual(
+            EmailVerification.objects.filter(
+                user=user
+            ).count(),
+            1
+        )
+
+    def test_hourly_resend_limit(self):
+
+        user = self.create_pending_user()
+
+        for number in range(4):
+
+            EmailVerification.objects.create(
+                user=user,
+                code=f'{number:06d}'
+            )
+
+        EmailVerification.objects.filter(
+            user=user
+        ).update(
+            created_at=(
+                timezone.now()
+                - timedelta(minutes=2)
+            )
+        )
+
+        self.client.post(
+            self.resend_url
+        )
+
+        self.assertEqual(
+            EmailVerification.objects.filter(
+                user=user
+            ).count(),
+            5
+        )
+
+    def test_confirmation_attempt_limit(self):
+
+        user = self.create_pending_user()
+
+        verification = EmailVerification.objects.get(
+            user=user
+        )
+
+        wrong_code = (
+            '000000'
+            if verification.code != '000000'
+            else '111111'
+        )
+
+        for _ in range(5):
+
+            self.client.post(
+                self.confirm_url,
+                {'code': wrong_code}
+            )
+
+        verification.refresh_from_db()
+
+        self.assertEqual(
+            verification.attempts,
+            5
+        )
+
+        response = self.client.post(
+            self.confirm_url,
+            {'code': verification.code}
+        )
+
+        self.assertContains(
+            response,
+            'Количество попыток исчерпано.'
+        )
+
+        user.refresh_from_db()
+
+        self.assertFalse(user.is_active)
+
+    def test_resume_registration_through_login(self):
+
+        self.create_pending_user()
+
+        self.client.logout()
+
+        response = self.client.post(
+            self.login_url,
+            {
+                'username': self.data['username'],
+                'password': self.data['password1'],
+            }
+        )
+
+        self.assertRedirects(
+            response,
+            self.confirm_url
+        )
+
+        self.assertNotIn(
+            '_auth_user_id',
+            self.client.session
+        )
+
+    def test_blocked_account_cannot_confirm_email(self):
+
+        user = self.create_pending_user()
+
+        verification = EmailVerification.objects.get(
+            user=user
+        )
+
+        Profile.objects.filter(
+            user=user
+        ).update(
+            pending_email_confirmation=False
+        )
+
+        response = self.client.post(
+            self.confirm_url,
+            {'code': verification.code}
+        )
+
+        self.assertRedirects(
+            response,
+            self.login_url
+        )
+
+        response = self.client.post(
+            self.login_url,
+            {
+                'username': self.data['username'],
+                'password': self.data['password1'],
+            }
+        )
+
+        self.assertEqual(
+            response.status_code,
+            200
+        )
+
+        user.refresh_from_db()
+
+        self.assertFalse(user.is_active)
+
+    def test_mail_error_does_not_create_account(self):
+
+        self.mail_mock.side_effect = RuntimeError(
+            'Test mail error'
+        )
+
+        response = self.client.post(
+            self.register_url,
+            self.data
+        )
+
+        self.assertContains(
+            response,
+            'Не удалось отправить код подтверждения.'
+        )
+
+        self.assertFalse(
+            User.objects.filter(
+                username=self.data['username']
+            ).exists()
+        )
+
+    def test_login_preserves_next_url(self):
+
+        User.objects.create_user(
+            username=self.data['username'],
+            email=self.data['email'],
+            password=self.data['password1']
+        )
+
+        response = self.client.post(
+            self.login_url,
+            {
+                'username': self.data['username'],
+                'password': self.data['password1'],
+                'next': reverse('profile')
+            }
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('profile')
+        )
+
+    def test_admin_private_preview_permissions(self):
+
+        author = User.objects.create_user(
+            username='preview_author',
+            password='Author!Password73'
+        )
+
+        staff = User.objects.create_user(
+            username='preview_staff',
+            password='Staff!Password73',
+            is_staff=True
+        )
+
+        administrator = User.objects.create_superuser(
+            username='preview_admin',
+            email='admin@example.com',
+            password='Admin!Password73'
+        )
+
+        with TemporaryDirectory() as directory:
+
+            with override_settings(MEDIA_ROOT=directory):
+
+                pattern = Pattern.objects.create(
+                    title='Приватная схема',
+                    author=author,
+                    is_public=False
+                )
+
+                buffer = io.BytesIO()
+
+                Image.new(
+                    'RGB',
+                    (20, 20),
+                    '#ffffff'
+                ).save(
+                    buffer,
+                    format='PNG'
+                )
+
+                pattern.preview_image.save(
+                    'admin_preview.png',
+                    ContentFile(buffer.getvalue()),
+                    save=True
+                )
+
+                url = reverse(
+                    'admin:patterns_pattern_admin_preview',
+                    args=[pattern.pk]
+                )
+
+                self.client.force_login(author)
+
+                response = self.client.get(url)
+
+                self.assertEqual(
+                    response.status_code,
+                    302
+                )
+
+                self.client.force_login(staff)
+
+                response = self.client.get(url)
+
+                self.assertEqual(
+                    response.status_code,
+                    403
+                )
+
+                self.client.force_login(administrator)
+
+                response = self.client.get(url)
+
+                try:
+
+                    self.assertEqual(
+                        response.status_code,
+                        200
+                    )
+
+                    self.assertEqual(
+                        response['Content-Type'],
+                        'image/png'
+                    )
+
+                    self.assertEqual(
+                        b''.join(response.streaming_content),
+                        buffer.getvalue()
+                    )
+
+                finally:
+
+                    response.close()
