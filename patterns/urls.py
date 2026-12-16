@@ -22,5 +22,7 @@ urlpatterns = [
 
     path('profile/', views.profile, name='profile'),
     
-    path('patterns/<int:pk>/like/', views.toggle_like, name='toggle_like'),
+    path('patterns/<int:pk>/like/', views.pattern_like, name='pattern_like'),
+
+    path('patterns/<int:pk>/favorite/', views.pattern_favorite, name='pattern_favorite'),
 ]

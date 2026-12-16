@@ -630,4 +630,60 @@ header nav .logout-button:hover {
     margin-bottom: 1rem;
 }
 
+/* Независимая кнопка избранного */
+
+.favorite-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+
+    min-height: 44px;
+    padding: 0.6rem 1rem;
+
+    background: #faf8f5;
+    color: var(--text);
+
+    border: 1px solid var(--border);
+    border-radius: 8px;
+
+    font: inherit;
+    font-size: 0.95rem;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s,
+        border-color 0.2s,
+        color 0.2s;
+}
+
+.favorite-button:hover {
+    background: #eef2e8;
+    border-color: var(--accent);
+}
+
+.favorite-button.saved {
+    background: #eef2e8;
+    border-color: var(--accent);
+    color: #44543a;
+}
+
+.favorite-icon {
+    flex-shrink: 0;
+    color: #667858;
+}
+
+.favorite-button.saved .favorite-icon {
+    fill: currentColor;
+}
+
+/* Фокус при управлении с клавиатуры */
+
+.like-button:focus-visible,
+.favorite-button:focus-visible,
+.remove-favorite:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+}
 

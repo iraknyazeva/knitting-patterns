@@ -85,14 +85,56 @@ class Pattern(models.Model):
         return self.title
 
 class Like(models.Model):
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='liked_patterns')
-    pattern = models.ForeignKey(Pattern, on_delete=models.CASCADE, related_name='likes')
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='liked_patterns'
+    )
+
+    pattern = models.ForeignKey(
+        Pattern,
+        on_delete=models.CASCADE,
+        related_name='likes'
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         unique_together = ('user', 'pattern')
-        verbose_name = 'Лайк / Избранное'
-        verbose_name_plural = 'Лайки / Избранное'
+        verbose_name = 'Лайк'
+        verbose_name_plural = 'Лайки'
+
+    def __str__(self):
+        return f'{self.user.username} → {self.pattern.title}'
+
+
+class Favorite(models.Model):
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='favorite_patterns'
+    )
+
+    pattern = models.ForeignKey(
+        Pattern,
+        on_delete=models.CASCADE,
+        related_name='favorites'
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Избранная схема'
+        verbose_name_plural = 'Избранные схемы'
+
+        ordering = ['-created_at', '-pk']
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user', 'pattern'],
+                name='unique_user_favorite_pattern'
+            ),
+        ]
 
     def __str__(self):
         return f'{self.user.username} → {self.pattern.title}'

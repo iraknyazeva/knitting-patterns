@@ -147,18 +147,30 @@
                             ♥ {{ pattern.likes_count }}
                         </p>
 
-                        <form method="post"
-                            action="{% url 'toggle_like' pattern.pk %}"
-                            class="like-form">
+                        <form
+                            method="post"
+                            action="{% url 'pattern_favorite' pattern.pk %}"
+                            class="like-form"
+                        >
 
                             {% csrf_token %}
 
-                            <input type="hidden"
-                                name="source"
-                                value="profile">
+                            <input
+                                type="hidden"
+                                name="action"
+                                value="remove"
+                            >
 
-                            <button type="submit"
-                                    class="remove-favorite">
+                            <input
+                                type="hidden"
+                                name="source"
+                                value="profile"
+                            >
+
+                            <button
+                                type="submit"
+                                class="remove-favorite"
+                            >
                                 Убрать из избранного
                             </button>
 

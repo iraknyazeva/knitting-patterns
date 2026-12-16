@@ -3,90 +3,199 @@
 {% block title %}{{ pattern.title }}{% endblock %}
 
 {% block content %}
-    <div class="card">
-        <h1>{{ pattern.title }}</h1>
-        <p style="color: var(--text-muted); margin-bottom: 1rem;">
-            {{ pattern.get_technique_display }} · {{ pattern.get_product_type_display }} · 
-            Автор: {{ pattern.author.username }}
+
+<div class="card">
+
+    <h1>{{ pattern.title }}</h1>
+
+    <p style="color: var(--text-muted); margin-bottom: 1rem;">
+        {{ pattern.get_technique_display }} ·
+        {{ pattern.get_product_type_display }} ·
+        Автор: {{ pattern.author.username }}
+    </p>
+
+    {% if pattern.preview_image %}
+
+        <img
+            src="{% url 'pattern_preview' pattern.pk %}"
+            alt="{{ pattern.title }}"
+            style="max-width: 100%; border-radius: 8px; margin-bottom: 1.5rem;"
+        >
+
+    {% else %}
+
+        <p style="color: #999;">
+            Превью ещё не создано.
+            Сохраните схему в редакторе.
         </p>
 
-        {% if pattern.preview_image %}
-            <img src="{% url 'pattern_preview' pattern.pk %}" alt="{{ pattern.title }}" style="max-width: 100%; border-radius: 8px; margin-bottom: 1.5rem;">
-        {% else %}
-            <p style="color: #999;">Превью ещё не создано. Сохраните схему в редакторе.</p>
+    {% endif %}
+
+    {% if pattern.description %}
+        {{ pattern.description|linebreaks }}
+    {% endif %}
+
+    <p style="margin-top: 1rem; color: var(--text-muted);">
+
+        Сетка: {{ pattern.grid_width }} × {{ pattern.grid_height }} ·
+        Просмотров: {{ pattern.views_count }}
+
+        {% if not user.is_authenticated or not pattern.is_public %}
+            · Лайков: {{ pattern.likes_count }}
         {% endif %}
 
-        {% if pattern.description %}
-            <p>{{ pattern.description|linebreaks }}</p>
-        {% endif %}
+    </p>
 
-        <p style="margin-top: 1rem; color: var(--text-muted);">
-            Сетка: {{ pattern.grid_width }} × {{ pattern.grid_height }} · 
-            Просмотров: {{ pattern.views_count }} · 
-            Лайков: {{ pattern.likes_count }}
-        </p>
+    {% if pattern.is_public %}
 
-        
-        {% if pattern.is_public %}
+        {% if user.is_authenticated %}
 
-            {% if user.is_authenticated %}
+            <div class="pattern-actions">
 
-                <div class="pattern-actions">
+                <!-- Лайк -->
 
-                    <form method="post"
-                        action="{% url 'toggle_like' pattern.pk %}"
-                        class="like-form">
+                <form
+                    method="post"
+                    action="{% url 'pattern_like' pattern.pk %}"
+                    class="like-form"
+                >
 
-                        {% csrf_token %}
+                    {% csrf_token %}
 
-                        <button type="submit"
-                                class="like-button {% if is_liked %}liked{% endif %}"
-                                aria-pressed="{{ is_liked|yesno:'true,false' }}">
+                    <input
+                        type="hidden"
+                        name="action"
+                        value="{% if is_liked %}remove{% else %}add{% endif %}"
+                    >
 
-                            <span class="like-heart">
-                                {% if is_liked %}♥{% else %}♡{% endif %}
-                            </span>
+                    <button
+                        type="submit"
+                        class="like-button {% if is_liked %}liked{% endif %}"
+                        aria-pressed="{{ is_liked|yesno:'true,false' }}"
+                    >
 
-                            {% if is_liked %}
-                                В избранном
-                            {% else %}
-                                В избранное
-                            {% endif %}
+                        <span class="like-heart" aria-hidden="true">
+                            {% if is_liked %}♥{% else %}♡{% endif %}
+                        </span>
 
-                            <span class="like-count">
-                                {{ pattern.likes_count }}
-                            </span>
+                        {% if is_liked %}
+                            Нравится
+                        {% else %}
+                            Поставить лайк
+                        {% endif %}
 
-                        </button>
+                        <span class="like-count">
+                            {{ pattern.likes_count }}
+                        </span>
 
-                    </form>
-
-                    <button type="button"
-                            class="btn btn-secondary"
-                            disabled>
-                        Скачать (скоро)
                     </button>
 
-                </div>
+                </form>
 
-            {% else %}
+                <!-- Избранное -->
 
-                <p style="margin-top: 1.5rem;">
-                    <a href="{% url 'login' %}">Войдите</a>,
-                    чтобы добавлять схемы в избранное
-                    и скачивать их.
-                </p>
+                <form
+                    method="post"
+                    action="{% url 'pattern_favorite' pattern.pk %}"
+                    class="like-form"
+                >
 
-            {% endif %}
+                    {% csrf_token %}
 
-        {% endif %}
+                    <input
+                        type="hidden"
+                        name="action"
+                        value="{% if is_favorite %}remove{% else %}add{% endif %}"
+                    >
 
-        {% if user.is_authenticated and user == pattern.author %}
-            <div style="margin-top: 1.5rem;">
-                <a href="{% url 'pattern_editor' pattern.pk %}" class="btn">Продолжить редактирование</a>
-                <a href="{% url 'pattern_edit' pattern.pk %}" class="btn btn-secondary" style="margin-left: 0.5rem;">Изменить описание</a>
-                <a href="{% url 'pattern_delete' pattern.pk %}" class="btn btn-secondary" style="margin-left: 0.5rem;">Удалить</a>
+                    <button
+                        type="submit"
+                        class="favorite-button {% if is_favorite %}saved{% endif %}"
+                        aria-pressed="{{ is_favorite|yesno:'true,false' }}"
+                    >
+
+                        <svg
+                            class="favorite-icon"
+                            width="18"
+                            height="22"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M5 4H19V21L12 16L5 21Z"/>
+                        </svg>
+
+                        {% if is_favorite %}
+                            В избранном
+                        {% else %}
+                            В избранное
+                        {% endif %}
+
+                    </button>
+
+                </form>
+
+                <!-- Скачивание -->
+
+                <button
+                    type="button"
+                    class="btn btn-secondary"
+                    disabled
+                >
+                    Скачать (скоро)
+                </button>
+
             </div>
+
+        {% else %}
+
+            <p style="margin-top: 1.5rem;">
+
+                <a href="{% url 'login' %}?next={% url 'pattern_detail' pattern.pk %}">
+                    Войдите
+                </a>,
+
+                чтобы ставить лайки, добавлять схемы
+                в избранное и скачивать их.
+
+            </p>
+
         {% endif %}
-    </div>
+
+    {% endif %}
+
+    {% if user.is_authenticated and user == pattern.author %}
+
+        <div class="pattern-actions">
+
+            <a
+                href="{% url 'pattern_editor' pattern.pk %}"
+                class="btn"
+            >
+                Продолжить редактирование
+            </a>
+
+            <a
+                href="{% url 'pattern_edit' pattern.pk %}"
+                class="btn btn-secondary"
+            >
+                Изменить описание
+            </a>
+
+            <a
+                href="{% url 'pattern_delete' pattern.pk %}"
+                class="btn btn-secondary"
+            >
+                Удалить
+            </a>
+
+        </div>
+
+    {% endif %}
+
+</div>
+
 {% endblock %}

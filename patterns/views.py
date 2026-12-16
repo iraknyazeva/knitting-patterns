@@ -21,7 +21,7 @@ from django.db.models import Sum, Q, F
 from .forms import PatternForm
 from .forms import PatternCreateForm
 
-from django.http import JsonResponse, FileResponse, Http404
+from django.http import JsonResponse, FileResponse, Http404, HttpResponseBadRequest
 from PIL import Image, ImageDraw, ImageFont
 import io
 from django.core.files.base import ContentFile
@@ -35,7 +35,7 @@ from uuid import uuid4
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from .models import Like
+from .models import Like, Favorite
 from django.views.decorators.http import require_POST
 
 from .editor import (
@@ -266,12 +266,21 @@ def pattern_detail(request, pk):
         views_count=F('views_count') + 1
     )
 
-    pattern.refresh_from_db(fields=['views_count'])
+    pattern.refresh_from_db(
+        fields=['views_count', 'likes_count']
+    )
 
     is_liked = False
+    is_favorite = False
 
-    if request.user.is_authenticated:
+    if request.user.is_authenticated and pattern.is_public:
+
         is_liked = Like.objects.filter(
+            user=request.user,
+            pattern=pattern
+        ).exists()
+
+        is_favorite = Favorite.objects.filter(
             user=request.user,
             pattern=pattern
         ).exists()
@@ -279,6 +288,7 @@ def pattern_detail(request, pk):
     context = {
         'pattern': pattern,
         'is_liked': is_liked,
+        'is_favorite': is_favorite,
     }
 
     return render(
@@ -325,8 +335,16 @@ def pattern_edit(request, pk):
     pattern = get_object_or_404(Pattern, pk=pk, author=request.user)
     if request.method == 'POST':
         form = PatternForm(request.POST, instance=pattern)
-        if form.is_valid():
-            form.save()
+        if form.is_valid():        
+            pattern = form.save(commit=False)
+            pattern.save(update_fields=[
+                'title',
+                'description',
+                'product_type',
+                'is_public',
+                'updated_at',
+            ])
+            
             messages.success(request, 'Схема обновлена.')
             return redirect('pattern_detail', pk=pattern.pk)
     else:
@@ -367,10 +385,11 @@ def profile(request):
     ).order_by('-created_at')
 
     favorite_patterns = Pattern.objects.filter(
-        likes__user=request.user,
+        favorites__user=request.user,
         is_public=True
     ).select_related('author').order_by(
-        '-likes__created_at'
+        '-favorites__created_at',
+        '-pk'
     )
 
     total_likes = my_patterns.aggregate(
@@ -536,10 +555,16 @@ def pattern_editor(request, pk):
     )
 
 
-
 @login_required
 @require_POST
-def toggle_like(request, pk):
+def pattern_like(request, pk):
+
+    action = request.POST.get('action')
+
+    if action not in ('add', 'remove'):
+        return HttpResponseBadRequest(
+            'Некорректное действие.'
+        )
 
     with transaction.atomic():
 
@@ -549,19 +574,63 @@ def toggle_like(request, pk):
             is_public=True
         )
 
-        like, created = Like.objects.get_or_create(
-            user=request.user,
-            pattern=pattern
+        if action == 'add':
+
+            Like.objects.get_or_create(
+                user=request.user,
+                pattern=pattern
+            )
+
+        else:
+
+            Like.objects.filter(
+                user=request.user,
+                pattern=pattern
+            ).delete()
+
+    return redirect(
+        'pattern_detail',
+        pk=pattern.pk
+    )
+
+
+@login_required
+@require_POST
+def pattern_favorite(request, pk):
+
+    action = request.POST.get('action')
+
+    if action not in ('add', 'remove'):
+        return HttpResponseBadRequest(
+            'Некорректное действие.'
         )
 
-        if not created:
-            like.delete()
+    with transaction.atomic():
 
-        pattern.likes_count = pattern.likes.count()
+        pattern = get_object_or_404(
+            Pattern.objects.select_for_update(),
+            pk=pk,
+            is_public=True
+        )
 
-        pattern.save(update_fields=['likes_count'])
+        if action == 'add':
+
+            Favorite.objects.get_or_create(
+                user=request.user,
+                pattern=pattern
+            )
+
+        else:
+
+            Favorite.objects.filter(
+                user=request.user,
+                pattern=pattern
+            ).delete()
 
     if request.POST.get('source') == 'profile':
         return redirect('profile')
 
-    return redirect('pattern_detail', pk=pattern.pk)
+    return redirect(
+        'pattern_detail',
+        pk=pattern.pk
+    )

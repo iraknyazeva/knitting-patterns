@@ -1,7 +1,14 @@
 from django.contrib import admin
-from .models import Symbol, Pattern, Like, Rating, Follow, Profile
-
-from .models import Symbol, Pattern, Like, Rating, Follow, Profile, EmailVerification
+from .models import (
+    Symbol,
+    Pattern,
+    Like,
+    Favorite,
+    Rating,
+    Follow,
+    Profile,
+    EmailVerification
+)
 
 @admin.register(EmailVerification)
 class EmailVerificationAdmin(admin.ModelAdmin):
@@ -44,8 +51,63 @@ class PatternAdmin(admin.ModelAdmin):
 
 @admin.register(Like)
 class LikeAdmin(admin.ModelAdmin):
-    list_display = ('user', 'pattern', 'created_at')
+
+    list_display = (
+        'user',
+        'pattern',
+        'created_at'
+    )
+
     list_filter = ('created_at',)
+
+    search_fields = (
+        'user__username',
+        'pattern__title'
+    )
+
+    readonly_fields = ('user', 'pattern')
+
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(Favorite)
+class FavoriteAdmin(admin.ModelAdmin):
+
+    list_display = (
+        'user',
+        'pattern',
+        'created_at'
+    )
+
+    list_filter = ('created_at',)
+
+    search_fields = (
+        'user__username',
+        'pattern__title'
+    )
+
+    readonly_fields = ('user', 'pattern')
+
+    def has_add_permission(self, request):
+        return False
+    
+    def save_model(self, request, obj, form, change):
+
+        if change:
+            obj.save(update_fields=[
+                *form.changed_data,
+                'updated_at'
+            ])
+
+        else:
+            super().save_model(
+                request,
+                obj,
+                form,
+                change
+            )
+
 
 @admin.register(Rating)
 class RatingAdmin(admin.ModelAdmin):
