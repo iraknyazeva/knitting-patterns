@@ -2,7 +2,7 @@ from django.shortcuts import render, redirect
 from django.contrib.auth import login
 from django.contrib.auth.views import LoginView, LogoutView
 from django.contrib import messages
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.core.mail import send_mail
 from django.conf import settings
 from .forms import RegisterForm, ConfirmEmailForm
@@ -35,8 +35,11 @@ from uuid import uuid4
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from .models import Like, Favorite
+from .models import Like, Favorite, Comment
 from django.views.decorators.http import require_POST
+
+from .forms import CommentForm
+from django.utils import timezone
 
 from .editor import (
     get_symbols,
@@ -246,6 +249,7 @@ def pattern_list(request):
 
 
 
+@require_http_methods(['GET', 'HEAD'])
 def pattern_detail(request, pk):
 
     available_patterns = Pattern.objects.filter(
@@ -253,6 +257,7 @@ def pattern_detail(request, pk):
     )
 
     if request.user.is_authenticated:
+
         available_patterns = Pattern.objects.filter(
             Q(is_public=True) | Q(author=request.user)
         )
@@ -270,31 +275,65 @@ def pattern_detail(request, pk):
         fields=['views_count', 'likes_count']
     )
 
+    return render_pattern_detail(request, pattern)
+
+
+def render_pattern_detail(
+    request,
+    pattern,
+    comment_form=None,
+    status=200
+):
+
     is_liked = False
     is_favorite = False
+    comments_page = None
 
-    if request.user.is_authenticated and pattern.is_public:
+    if pattern.is_public:
 
-        is_liked = Like.objects.filter(
-            user=request.user,
+        comments = Comment.objects.filter(
             pattern=pattern
-        ).exists()
+        ).select_related(
+            'user'
+        ).order_by(
+            '-created_at',
+            '-pk'
+        )
 
-        is_favorite = Favorite.objects.filter(
-            user=request.user,
-            pattern=pattern
-        ).exists()
+        paginator = Paginator(comments, 10)
+
+        comments_page = paginator.get_page(
+            request.GET.get('comments_page')
+        )
+
+        if request.user.is_authenticated:
+
+            is_liked = Like.objects.filter(
+                user=request.user,
+                pattern=pattern
+            ).exists()
+
+            is_favorite = Favorite.objects.filter(
+                user=request.user,
+                pattern=pattern
+            ).exists()
+
+            if comment_form is None:
+                comment_form = CommentForm()
 
     context = {
         'pattern': pattern,
         'is_liked': is_liked,
         'is_favorite': is_favorite,
+        'comments_page': comments_page,
+        'comment_form': comment_form,
     }
 
     return render(
         request,
         'patterns/pattern_detail.html',
-        context
+        context,
+        status=status
     )
 
     
@@ -633,4 +672,146 @@ def pattern_favorite(request, pk):
     return redirect(
         'pattern_detail',
         pk=pattern.pk
+    )
+
+@login_required
+@require_POST
+def comment_create(request, pk):
+
+    form = CommentForm(request.POST)
+
+    with transaction.atomic():
+
+        pattern = get_object_or_404(
+            Pattern.objects.select_for_update(),
+            pk=pk,
+            is_public=True
+        )
+
+        if form.is_valid():
+
+            comment = form.save(commit=False)
+
+            comment.user = request.user
+            comment.pattern = pattern
+
+            comment.save()
+
+            messages.success(
+                request,
+                'Комментарий опубликован.'
+            )
+
+            return redirect(
+                reverse(
+                    'pattern_detail',
+                    kwargs={'pk': pattern.pk}
+                ) + '#comments'
+            )
+
+    return render_pattern_detail(
+        request,
+        pattern,
+        comment_form=form,
+        status=400
+    )
+    
+@login_required
+@require_http_methods(['GET', 'POST'])
+def comment_edit(request, comment_id):
+
+    comment = get_object_or_404(
+        Comment.objects.select_related('pattern'),
+        pk=comment_id,
+        user=request.user,
+        pattern__is_public=True
+    )
+
+    if request.method == 'POST':
+
+        form = CommentForm(
+            request.POST,
+            instance=comment
+        )
+
+        if form.is_valid():
+
+            if form.has_changed():
+
+                comment.text = form.cleaned_data['text']
+                comment.edited_at = timezone.now()
+
+                comment.save(update_fields=[
+                    'text',
+                    'edited_at',
+                ])
+
+                messages.success(
+                    request,
+                    'Комментарий обновлён.'
+                )
+
+            return redirect(
+                reverse(
+                    'pattern_detail',
+                    kwargs={'pk': comment.pattern_id}
+                ) + '#comments'
+            )
+
+    else:
+
+        form = CommentForm(instance=comment)
+
+    context = {
+        'comment': comment,
+        'pattern': comment.pattern,
+        'form': form,
+        'mode': 'edit',
+    }
+
+    return render(
+        request,
+        'patterns/comment_manage.html',
+        context
+    )
+    
+@login_required
+@require_http_methods(['GET', 'POST'])
+def comment_delete(request, comment_id):
+
+    comment = get_object_or_404(
+        Comment.objects.select_related('pattern'),
+        pk=comment_id,
+        user=request.user,
+        pattern__is_public=True
+    )
+
+    pattern = comment.pattern
+
+    if request.method == 'POST':
+
+        comment.delete()
+
+        messages.success(
+            request,
+            'Комментарий удалён.'
+        )
+
+        return redirect(
+            reverse(
+                'pattern_detail',
+                kwargs={'pk': pattern.pk}
+            ) + '#comments'
+        )
+
+    context = {
+        'comment': comment,
+        'pattern': pattern,
+        'mode': 'delete',
+    }
+
+    return render(
+        request,
+        'patterns/comment_manage.html',
+        context
     )

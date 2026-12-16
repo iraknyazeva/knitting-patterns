@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django.contrib.auth.models import User
 from .models import Pattern
-from .models import Profile
+from .models import Profile, Comment
 
 class ProfileForm(forms.ModelForm):
     class Meta:
@@ -88,3 +88,29 @@ class PatternCreateForm(forms.ModelForm):
             'product_type',
         ]:
             self.fields[field].required = True
+
+class CommentForm(forms.ModelForm):
+
+    class Meta:
+
+        model = Comment
+
+        fields = ['text']
+
+        widgets = {
+            'text': forms.Textarea(
+                attrs={
+                    'class': 'comment-textarea',
+                    'rows': 4,
+                    'placeholder': 'Оставьте комментарий...',
+                    'maxlength': 1000,
+                }
+            )
+        }
+
+        error_messages = {
+            'text': {
+                'required': 'Введите текст комментария.',
+                'max_length': 'Комментарий не должен превышать 1000 символов.',
+            }
+        }

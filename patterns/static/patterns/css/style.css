@@ -687,3 +687,323 @@ header nav .logout-button:hover {
     outline-offset: 3px;
 }
 
+/* ========================================
+   Комментарии к схемам
+   ======================================== */
+
+.comments-section {
+    margin-top: 1.5rem;
+    scroll-margin-top: 1rem;
+}
+
+.comments-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+
+    font-size: 1.4rem;
+    font-weight: 600;
+    margin-bottom: 1.5rem;
+}
+
+.comments-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 28px;
+    padding: 0.15rem 0.5rem;
+
+    border-radius: 6px;
+    background: #f0ebe5;
+
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+/* Форма нового комментария */
+
+.comment-form {
+    margin-bottom: 1.5rem;
+}
+
+.comment-form label {
+    font-size: 0.95rem;
+    margin-bottom: 0.6rem;
+}
+
+.comment-textarea {
+    display: block;
+
+    width: 100%;
+    min-height: 100px;
+
+    padding: 0.8rem 1rem;
+
+    background: #faf8f5;
+    color: var(--text);
+
+    border: 1px solid var(--border);
+    border-radius: 8px;
+
+    font: inherit;
+    font-size: 0.95rem;
+    line-height: 1.6;
+
+    resize: vertical;
+
+    transition:
+        background 0.2s,
+        border-color 0.2s,
+        box-shadow 0.2s;
+}
+
+.comment-textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    background: #ffffff;
+
+    box-shadow:
+        0 0 0 3px rgba(139, 115, 85, 0.12);
+}
+
+.comment-form-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+
+    margin-top: 0.8rem;
+}
+
+.comment-hint {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+}
+
+.comment-form .errorlist {
+    list-style: none;
+    margin-top: 0.5rem;
+
+    color: #a9655d;
+    font-size: 0.85rem;
+}
+
+/* Список комментариев */
+
+.comments-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.comment-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+
+    padding: 1.3rem 0;
+
+    border-top: 1px solid var(--border);
+
+    scroll-margin-top: 1rem;
+}
+
+.comment-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 42px;
+    height: 42px;
+
+    flex-shrink: 0;
+
+    border-radius: 50%;
+    background: #e6dfd6;
+
+    color: var(--primary);
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.comment-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.comment-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+
+    margin-bottom: 0.5rem;
+}
+
+.comment-author {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+
+    font-size: 0.95rem;
+    font-weight: 600;
+
+    overflow-wrap: anywhere;
+}
+
+.comment-author-badge {
+    padding: 0.15rem 0.45rem;
+
+    background: #eef2e8;
+    color: #556548;
+
+    border-radius: 5px;
+
+    font-size: 0.72rem;
+    font-weight: 500;
+}
+
+.comment-date {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+}
+
+.comment-text {
+    color: var(--text);
+    font-size: 0.95rem;
+    line-height: 1.7;
+
+    overflow-wrap: anywhere;
+}
+
+.comment-edited {
+    margin-top: 0.45rem;
+
+    color: var(--text-muted);
+    font-size: 0.75rem;
+}
+
+/* Действия с комментариями */
+
+.comment-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+
+    margin-top: 0.7rem;
+}
+
+.comment-edit-link,
+.comment-delete-link {
+    text-decoration: none;
+    font-size: 0.8rem;
+}
+
+.comment-edit-link {
+    color: var(--primary);
+}
+
+.comment-delete-link {
+    color: #a9655d;
+}
+
+.comment-edit-link:hover,
+.comment-delete-link:hover {
+    text-decoration: underline;
+}
+
+/* Пустой список и предложение войти */
+
+.comments-empty,
+.comments-login {
+    padding: 1rem;
+
+    background: #faf8f5;
+    border-radius: 8px;
+
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+.comments-login {
+    margin-bottom: 1rem;
+}
+
+.comments-login a {
+    color: var(--primary);
+    font-weight: 500;
+}
+
+/* Пагинация */
+
+.comments-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+
+    margin-top: 1.5rem;
+}
+
+.comments-pagination span {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+/* Редактирование и удаление */
+
+.comment-manage-card {
+    max-width: 650px;
+    margin: 2rem auto;
+}
+
+.comment-manage-description {
+    color: var(--text-muted);
+    margin-bottom: 1.2rem;
+}
+
+.comment-manage-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+
+    margin-top: 1.2rem;
+}
+
+.comment-delete-preview {
+    padding: 1rem;
+
+    background: #faf8f5;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+
+    overflow-wrap: anywhere;
+}
+
+/* Адаптация для телефона */
+
+@media (max-width: 600px) {
+
+    .comment-item {
+        gap: 0.65rem;
+    }
+
+    .comment-avatar {
+        width: 34px;
+        height: 34px;
+        font-size: 0.9rem;
+    }
+
+    .comment-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+}

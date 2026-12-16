@@ -138,6 +138,46 @@ class Favorite(models.Model):
 
     def __str__(self):
         return f'{self.user.username} → {self.pattern.title}'
+    
+class Comment(models.Model):
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='comments',
+        verbose_name='Автор'
+    )
+
+    pattern = models.ForeignKey(
+        Pattern,
+        on_delete=models.CASCADE,
+        related_name='comments',
+        verbose_name='Схема'
+    )
+
+    text = models.TextField(
+        'Комментарий',
+        max_length=1000
+    )
+    
+    created_at = models.DateTimeField(
+        'Дата публикации',
+        auto_now_add=True
+    )
+
+    edited_at = models.DateTimeField(
+        'Дата изменения',
+        null=True,
+        blank=True
+    )
+
+    class Meta:
+        verbose_name = 'Комментарий'
+        verbose_name_plural = 'Комментарии'
+        ordering = ['-created_at', '-pk']
+
+    def __str__(self):
+        return f'{self.user.username}: {self.text[:50]}'
 
 class Rating(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='ratings')

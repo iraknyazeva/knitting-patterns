@@ -4,7 +4,7 @@ from .models import (
     Pattern,
     Like,
     Favorite,
-    Rating,
+    Comment,
     Follow,
     Profile,
     EmailVerification
@@ -33,21 +33,84 @@ class SymbolAdmin(admin.ModelAdmin):
 
 @admin.register(Pattern)
 class PatternAdmin(admin.ModelAdmin):
-    list_display = ('title', 'author', 'technique', 'is_public', 'likes_count', 'average_rating', 'views_count', 'created_at')
-    list_filter = ('technique', 'is_public', 'created_at')
-    search_fields = ('title', 'description', 'author__username')
-    readonly_fields = ('likes_count', 'average_rating', 'ratings_count', 'views_count', 'created_at', 'updated_at')
+
+    list_display = (
+        'title',
+        'author',
+        'technique',
+        'is_public',
+        'likes_count',
+        'views_count',
+        'created_at'
+    )
+
+    list_filter = (
+        'technique',
+        'is_public',
+        'created_at'
+    )
+
+    search_fields = (
+        'title',
+        'description',
+        'author__username'
+    )
+
+    readonly_fields = (
+        'likes_count',
+        'views_count',
+        'created_at',
+        'updated_at'
+    )
+
     fieldsets = (
         (None, {
-            'fields': ('title', 'description', 'technique', 'author', 'is_public')
+            'fields': (
+                'title',
+                'description',
+                'technique',
+                'author',
+                'is_public'
+            )
         }),
+
         ('Сетка', {
-            'fields': ('grid_width', 'grid_height', 'grid_data', 'preview_image')
+            'fields': (
+                'grid_width',
+                'grid_height',
+                'grid_data',
+                'preview_image'
+            )
         }),
+
         ('Статистика', {
-            'fields': ('likes_count', 'average_rating', 'ratings_count', 'views_count', 'created_at', 'updated_at')
+            'fields': (
+                'likes_count',
+                'views_count',
+                'created_at',
+                'updated_at'
+            )
         }),
     )
+
+    def save_model(self, request, obj, form, change):
+
+        if change:
+
+            obj.save(update_fields=[
+                *form.changed_data,
+                'updated_at'
+            ])
+
+        else:
+
+            super().save_model(
+                request,
+                obj,
+                form,
+                change
+            )
+
 
 @admin.register(Like)
 class LikeAdmin(admin.ModelAdmin):
@@ -65,7 +128,10 @@ class LikeAdmin(admin.ModelAdmin):
         'pattern__title'
     )
 
-    readonly_fields = ('user', 'pattern')
+    readonly_fields = (
+        'user',
+        'pattern'
+    )
 
     def has_add_permission(self, request):
         return False
@@ -87,33 +153,58 @@ class FavoriteAdmin(admin.ModelAdmin):
         'pattern__title'
     )
 
-    readonly_fields = ('user', 'pattern')
+    readonly_fields = (
+        'user',
+        'pattern'
+    )
 
     def has_add_permission(self, request):
         return False
-    
-    def save_model(self, request, obj, form, change):
-
-        if change:
-            obj.save(update_fields=[
-                *form.changed_data,
-                'updated_at'
-            ])
-
-        else:
-            super().save_model(
-                request,
-                obj,
-                form,
-                change
-            )
 
 
-@admin.register(Rating)
-class RatingAdmin(admin.ModelAdmin):
-    list_display = ('user', 'pattern', 'score', 'created_at')
-    list_filter = ('score', 'created_at')
-    search_fields = ('user__username', 'pattern__title')
+@admin.register(Comment)
+class CommentAdmin(admin.ModelAdmin):
+
+    list_display = (
+        'user',
+        'pattern',
+        'short_text',
+        'created_at',
+        'edited_at'
+    )
+
+    list_filter = (
+        'created_at',
+        'pattern__is_public'
+    )
+
+    search_fields = (
+        'user__username',
+        'pattern__title',
+        'text'
+    )
+
+    readonly_fields = (
+        'user',
+        'pattern',
+        'text',
+        'created_at',
+        'edited_at'
+    )
+
+    @admin.display(description='Комментарий')
+    def short_text(self, obj):
+
+        if len(obj.text) > 80:
+            return obj.text[:80] + '...'
+
+        return obj.text
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
 @admin.register(Follow)
 class FollowAdmin(admin.ModelAdmin):

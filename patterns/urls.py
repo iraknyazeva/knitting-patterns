@@ -25,4 +25,10 @@ urlpatterns = [
     path('patterns/<int:pk>/like/', views.pattern_like, name='pattern_like'),
 
     path('patterns/<int:pk>/favorite/', views.pattern_favorite, name='pattern_favorite'),
+    
+    path('patterns/<int:pk>/comments/create/', views.comment_create, name='comment_create'),
+
+    path('comments/<int:comment_id>/edit/', views.comment_edit, name='comment_edit'),
+
+    path('comments/<int:comment_id>/delete/', views.comment_delete, name='comment_delete'),
 ]

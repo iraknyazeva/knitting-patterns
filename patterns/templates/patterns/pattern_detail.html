@@ -198,4 +198,8 @@
 
 </div>
 
+{% if pattern.is_public %}
+    {% include 'patterns/comments.html' %}
+{% endif %}
+
 {% endblock %}

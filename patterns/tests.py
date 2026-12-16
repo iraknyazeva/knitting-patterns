@@ -2,7 +2,7 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Pattern, Like, Favorite
+from .models import Pattern, Like, Favorite, Comment
 
 
 class PatternSocialTests(TestCase):
@@ -252,3 +252,247 @@ class PatternSocialTests(TestCase):
 
         self.assertFalse(Like.objects.exists())
         self.assertFalse(Favorite.objects.exists())
+        
+class CommentTests(TestCase):
+
+    def setUp(self):
+
+        self.author = User.objects.create_user(
+            username='comment_author',
+            password='testpassword123'
+        )
+
+        self.reader = User.objects.create_user(
+            username='comment_reader',
+            password='testpassword123'
+        )
+
+        self.pattern = Pattern.objects.create(
+            title='Схема для комментариев',
+            author=self.author,
+            is_public=True
+        )
+
+        self.client.force_login(self.reader)
+
+        self.create_url = reverse(
+            'comment_create',
+            args=[self.pattern.pk]
+        )
+
+    def test_create_comment(self):
+
+        response = self.client.post(
+            self.create_url,
+            {'text': 'Очень красивая схема!'}
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.assertTrue(
+            Comment.objects.filter(
+                user=self.reader,
+                pattern=self.pattern,
+                text='Очень красивая схема!'
+            ).exists()
+        )
+
+    def test_multiple_comments(self):
+
+        for text in ['Первый комментарий', 'Второй комментарий']:
+
+            self.client.post(
+                self.create_url,
+                {'text': text}
+            )
+
+        self.assertEqual(
+            Comment.objects.filter(
+                user=self.reader,
+                pattern=self.pattern
+            ).count(),
+            2
+        )
+
+    def test_invalid_comment(self):
+
+        for text in ['', '   ', 'а' * 1001]:
+
+            response = self.client.post(
+                self.create_url,
+                {'text': text}
+            )
+
+            self.assertEqual(response.status_code, 400)
+
+        self.assertFalse(Comment.objects.exists())
+
+    def test_edit_own_comment(self):
+
+        comment = Comment.objects.create(
+            user=self.reader,
+            pattern=self.pattern,
+            text='Первый текст'
+        )
+
+        response = self.client.post(
+            reverse('comment_edit', args=[comment.pk]),
+            {'text': 'Изменённый текст'}
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        comment.refresh_from_db()
+
+        self.assertEqual(
+            comment.text,
+            'Изменённый текст'
+        )
+
+        self.assertIsNotNone(comment.edited_at)
+
+    def test_delete_own_comment(self):
+
+        comment = Comment.objects.create(
+            user=self.reader,
+            pattern=self.pattern,
+            text='Комментарий для удаления'
+        )
+
+        response = self.client.post(
+            reverse('comment_delete', args=[comment.pk])
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.assertFalse(
+            Comment.objects.filter(pk=comment.pk).exists()
+        )
+
+    def test_cannot_manage_other_comment(self):
+
+        comment = Comment.objects.create(
+            user=self.author,
+            pattern=self.pattern,
+            text='Чужой комментарий'
+        )
+
+        response = self.client.post(
+            reverse('comment_edit', args=[comment.pk]),
+            {'text': 'Попытка изменения'}
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        response = self.client.post(
+            reverse('comment_delete', args=[comment.pk])
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        comment.refresh_from_db()
+
+        self.assertEqual(
+            comment.text,
+            'Чужой комментарий'
+        )
+
+    def test_guest_can_read_but_not_create_comment(self):
+
+        Comment.objects.create(
+            user=self.reader,
+            pattern=self.pattern,
+            text='Публичный комментарий'
+        )
+
+        self.client.logout()
+
+        response = self.client.get(
+            reverse('pattern_detail', args=[self.pattern.pk])
+        )
+
+        self.assertContains(
+            response,
+            'Публичный комментарий'
+        )
+
+        response = self.client.post(
+            self.create_url,
+            {'text': 'Комментарий гостя'}
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.assertEqual(Comment.objects.count(), 1)
+
+    def test_private_pattern_comments(self):
+
+        Comment.objects.create(
+            user=self.reader,
+            pattern=self.pattern,
+            text='Скрытый комментарий'
+        )
+
+        self.pattern.is_public = False
+        self.pattern.save(update_fields=['is_public'])
+
+        response = self.client.post(
+            self.create_url,
+            {'text': 'Новый комментарий'}
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        self.client.force_login(self.author)
+
+        response = self.client.get(
+            reverse('pattern_detail', args=[self.pattern.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertNotContains(
+            response,
+            'Скрытый комментарий'
+        )
+
+    def test_delete_pattern_removes_comments(self):
+
+        Comment.objects.create(
+            user=self.reader,
+            pattern=self.pattern,
+            text='Тестовый комментарий'
+        )
+
+        self.pattern.delete()
+
+        self.assertFalse(Comment.objects.exists())
+
+    def test_comments_pagination(self):
+
+        for number in range(11):
+
+            Comment.objects.create(
+                user=self.reader,
+                pattern=self.pattern,
+                text=f'Комментарий {number}'
+            )
+
+        response = self.client.get(
+            reverse('pattern_detail', args=[self.pattern.pk])
+        )
+
+        self.assertEqual(
+            len(response.context['comments_page']),
+            10
+        )
+
+        response = self.client.get(
+            reverse('pattern_detail', args=[self.pattern.pk]),
+            {'comments_page': 2}
+        )
+
+        self.assertEqual(
+            len(response.context['comments_page']),
+            1
+        )
