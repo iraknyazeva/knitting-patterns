@@ -154,13 +154,7 @@
 
                 <!-- Скачивание -->
 
-                <button
-                    type="button"
-                    class="btn btn-secondary"
-                    disabled
-                >
-                    Скачать (скоро)
-                </button>
+                {% include 'patterns/download_button.html' %}
 
             </div>
 
@@ -206,6 +200,11 @@
                 Удалить
             </a>
 
+            {% if not pattern.is_public %}
+
+                {% include 'patterns/download_button.html' %}
+
+            {% endif %}
         </div>
 
     {% endif %}

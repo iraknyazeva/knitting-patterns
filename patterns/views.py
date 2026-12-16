@@ -16,7 +16,7 @@ from django.contrib.auth.decorators import login_required
 
 from .forms import ProfileForm
 from .models import Profile, Symbol
-from django.db.models import Sum, Q, F
+from django.db.models import Sum, Q, F, Func, CharField
 
 from .forms import PatternForm
 from .forms import PatternCreateForm
@@ -33,7 +33,7 @@ import logging
 from uuid import uuid4
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import transaction, connections
 
 from .models import Like, Favorite, Comment, Follow
 from django.views.decorators.http import require_POST
@@ -41,6 +41,7 @@ from django.contrib.auth.models import User
 
 from .forms import CommentForm
 from django.utils import timezone
+from django.utils.text import slugify
 
 from .editor import (
     get_symbols,
@@ -212,33 +213,186 @@ def confirm_email(request):
 
     return render(request, 'patterns/accounts/confirm_email.html', {'form': form})
 
+def search_patterns_by_title(patterns, query):
+
+    if not query:
+        return patterns
+
+    db_connection = connections[patterns.db]
+
+    if db_connection.vendor == 'sqlite':
+
+        db_connection.ensure_connection()
+
+        db_connection.connection.create_function(
+            'knitting_casefold',
+            1,
+            lambda value: value.casefold() if value is not None else '',
+            deterministic=True
+        )
+
+        return patterns.alias(
+            normalized_title=Func(
+                F('title'),
+                function='knitting_casefold',
+                output_field=CharField()
+            )
+        ).filter(
+            normalized_title__contains=query.casefold()
+        )
+
+    return patterns.filter(
+        title__icontains=query
+    )
+
+
+@require_http_methods(['GET', 'HEAD'])
 def pattern_list(request):
+
     patterns = (
         Pattern.objects
         .filter(is_public=True)
         .select_related('author')
-        .order_by('-created_at', '-pk')
     )
 
+    # Получаем параметры поиска и фильтрации
+
+    query = request.GET.get('q', '').strip()[:200]
+
     technique = request.GET.get('technique', '')
+
     product_type = request.GET.get('product_type', '')
 
+    sort = request.GET.get('sort', 'new')
+
+    # Проверяем допустимые значения фильтров
+
+    if technique not in dict(Pattern.TECHNIQUE_CHOICES):
+        technique = ''
+
+    if product_type not in dict(Pattern.PRODUCT_TYPE_CHOICES):
+        product_type = ''
+
+    # Авторы, у которых есть публичные схемы
+
+    authors = (
+        User.objects
+        .filter(patterns__is_public=True)
+        .values('pk', 'username')
+        .order_by('username', 'pk')
+        .distinct()
+    )
+
+    selected_author = None
+
+    try:
+        author_id = int(request.GET.get('author', ''))
+
+    except ValueError:
+        author_id = None
+
+    if (
+        author_id is not None
+        and 1 <= author_id <= 9223372036854775807
+        and authors.filter(pk=author_id).exists()
+    ):
+        selected_author = author_id
+
+    # Поиск по названию
+
+    patterns = search_patterns_by_title(
+        patterns,
+        query
+    )
+
+    # Фильтрация по технике
+
     if technique:
-        patterns = patterns.filter(technique=technique)
+
+        patterns = patterns.filter(
+            technique=technique
+        )
+
+    # Фильтрация по типу изделия
 
     if product_type:
-        patterns = patterns.filter(product_type=product_type)
+
+        patterns = patterns.filter(
+            product_type=product_type
+        )
+
+    # Фильтрация по автору
+
+    if selected_author is not None:
+
+        patterns = patterns.filter(
+            author_id=selected_author
+        )
+
+    # Сортировка
+
+    sorting_options = {
+
+        'new': (
+            '-created_at',
+            '-pk'
+        ),
+
+        'old': (
+            'created_at',
+            'pk'
+        ),
+
+        'likes': (
+            '-likes_count',
+            '-created_at',
+            '-pk'
+        ),
+
+        'views': (
+            '-views_count',
+            '-created_at',
+            '-pk'
+        ),
+    }
+
+    if sort not in sorting_options:
+        sort = 'new'
+
+    patterns = patterns.order_by(
+        *sorting_options[sort]
+    )
+
+    # Пагинация
 
     paginator = Paginator(patterns, 12)
+
     page_number = request.GET.get('page')
+
     page_obj = paginator.get_page(page_number)
+
+    has_filters = bool(
+        query
+        or technique
+        or product_type
+        or selected_author is not None
+    )
 
     context = {
         'page_obj': page_obj,
+
+        'query': query,
         'technique': technique,
         'product_type': product_type,
+        'selected_author': selected_author,
+        'sort': sort,
+
+        'authors': authors,
+
         'technique_choices': Pattern.TECHNIQUE_CHOICES,
         'product_type_choices': Pattern.PRODUCT_TYPE_CHOICES,
+
+        'has_filters': has_filters,
     }
 
     return render(
@@ -957,4 +1111,53 @@ def author_follow(request, author_id):
     return redirect(
         'author_profile',
         author_id=author.pk
+    )
+    
+@never_cache
+@login_required
+@require_http_methods(['GET', 'HEAD'])
+def pattern_download(request, pk):
+
+    available_patterns = Pattern.objects.filter(
+        Q(is_public=True) | Q(author=request.user)
+    )
+
+    pattern = get_object_or_404(
+        available_patterns,
+        pk=pk
+    )
+
+    if not pattern.preview_image:
+
+        raise Http404(
+            'Изображение схемы ещё не создано.'
+        )
+
+    try:
+
+        image_file = pattern.preview_image.open('rb')
+
+    except FileNotFoundError:
+
+        raise Http404(
+            'Файл изображения не найден.'
+        )
+
+    # Формируем безопасное имя файла
+
+    filename_title = slugify(
+        pattern.title,
+        allow_unicode=True
+    )[:120]
+
+    if not filename_title:
+        filename_title = 'pattern'
+
+    filename = f'{filename_title}-{pattern.pk}.png'
+
+    return FileResponse(
+        image_file,
+        content_type='image/png',
+        as_attachment=True,
+        filename=filename
     )

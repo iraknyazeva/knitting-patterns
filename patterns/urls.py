@@ -33,4 +33,6 @@ urlpatterns = [
     
     path('authors/<int:author_id>/', views.author_profile, name='author_profile'),
     path('authors/<int:author_id>/follow/', views.author_follow, name='author_follow'),
+    
+    path('patterns/<int:pk>/download/', views.pattern_download, name='pattern_download'),
 ]
