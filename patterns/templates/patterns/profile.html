@@ -3,118 +3,256 @@
 {% block title %}Профиль — {{ user.username }}{% endblock %}
 
 {% block content %}
-    <div class="card" style="max-width: 800px; margin: 2rem auto;">
-        <div style="display: flex; gap: 2rem; align-items: flex-start; flex-wrap: wrap;">
-            <div>
-                {% if profile.avatar %}
-                    <img src="{{ profile.avatar.url }}" alt="Аватар" style="width: 120px; height: 120px; object-fit: cover; border-radius: 50%; border: 3px solid var(--border);">
-                {% else %}
-                    <div style="width: 120px; height: 120px; border-radius: 50%; background: #eee; display: flex; align-items: center; justify-content: center; color: #999; border: 3px solid var(--border);">
-                        Нет фото
-                    </div>
-                {% endif %}
-            </div>
-            <div style="flex: 1;">
-                <h1 style="margin-bottom: 0.3rem;">{{ user.username }}</h1>
-                <p style="color: var(--text-muted); margin-bottom: 1rem;">{{ user.email }}</p>
+    <div class="card profile-card">
+
+        <div class="profile-header">
+
+            {% if profile.avatar %}
+
+                <img src="{{ profile.avatar.url }}"
+                    alt="Аватар пользователя"
+                    class="author-avatar">
+
+            {% else %}
+
+                <div class="author-avatar author-avatar-placeholder">
+
+                    {{ user.username|first|upper }}
+
+                </div>
+
+            {% endif %}
+
+            <div class="profile-info">
+
+                <h1>{{ user.username }}</h1>
+
+                <p class="profile-email">
+                    {{ user.email }}
+                </p>
+
                 <p class="public-profile-link">
 
-                    <a
-                        href="{% url 'author_profile' user.pk %}"
-                        class="author-link"
-                    >
+                    <a href="{% url 'author_profile' user.pk %}"
+                    class="author-link">
+
                         Посмотреть публичный профиль
+
                     </a>
 
                 </p>
-                <p style="color: var(--text-muted); margin-bottom: 1rem;">
-                    ♥ {{ total_likes }} лайков · 👁 {{ total_views }} просмотров
-                </p>
+
+                <div class="profile-statistics">
+
+                    <div class="profile-stat">
+
+                        <strong>{{ total_likes }}</strong>
+
+                        <span>Лайки</span>
+
+                    </div>
+
+                    <div class="profile-stat">
+
+                        <strong>{{ total_views }}</strong>
+
+                        <span>Просмотры</span>
+
+                    </div>
+
+                </div>
 
                 {% if profile.bio %}
-                    <p style="margin-bottom: 0.8rem;">{{ profile.bio|linebreaks }}</p>
+
+                    <div class="author-bio">
+
+                        {{ profile.bio|linebreaks }}
+
+                    </div>
+
                 {% endif %}
 
                 {% if profile.location %}
-                    <p style="margin-bottom: 0.4rem;">📍 {{ profile.location }}</p>
+
+                    <p class="author-location">
+                        📍 {{ profile.location }}
+                    </p>
+
                 {% endif %}
 
                 {% if profile.website %}
-                    <p><a href="{{ profile.website }}" target="_blank">{{ profile.website }}</a></p>
+
+                    <p class="author-website">
+
+                        <a href="{{ profile.website }}"
+                        target="_blank"
+                        rel="noopener noreferrer">
+
+                            {{ profile.website }}
+
+                        </a>
+
+                    </p>
+
                 {% endif %}
 
-                
-
-                <details style="margin-top: 1.5rem;">
-                    <summary class="btn"
-                            style="display: inline-block; cursor: pointer;">
-                        Редактировать профиль
-                    </summary>
-
-                    <form method="post"
-                        enctype="multipart/form-data"
-                        style="margin-top: 1.5rem;">
-
-                        {% csrf_token %}
-
-                        <p class="profile-visibility-hint">
-                            Аватар, информация о себе, город и ссылка на сайт
-                            отображаются в публичном профиле.
-                            Электронная почта остаётся приватной.
-                        </p>
-
-                        {{ form.as_p }}
-
-                        <button type="submit" class="btn">Сохранить</button>
-
-                    </form>
-                </details>
             </div>
-        </div>
-    </div>
 
-    <div class="card" style="max-width: 800px; margin: 1rem auto;">
-        <details>
-            <summary style="
-                cursor: pointer;
-                font-size: 1.2rem;
-                font-weight: 600;
-                padding: 0.8rem 0;
-                list-style: none;
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-            ">
-                Мои схемы
-                <span style="font-size: 0.9rem; transition: transform 0.2s;">▼</span>
+        </div>
+
+        <details class="profile-edit"
+                {% if form.errors %}open{% endif %}>
+
+            <summary class="btn btn-secondary">
+
+                Редактировать профиль
+
             </summary>
 
-            <div style="margin-top: 1.5rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1.2rem;">
-                {% for pattern in my_patterns %}
-                    <div class="card" style="padding: 1rem; margin: 0;">
-                        {% if pattern.preview_image %}
-                            <img src="{% url 'pattern_preview' pattern.pk %}" alt="{{ pattern.title }}" style="width: 100%; height: 140px; object-fit: cover; border-radius: 6px; margin-bottom: 0.8rem;">
-                        {% else %}
-                            <div style="width: 100%; height: 140px; background: #eee; border-radius: 6px; margin-bottom: 0.8rem; display: flex; align-items: center; justify-content: center; color: #999; font-size: 0.85rem;">
-                                Нет превью
-                            </div>
-                        {% endif %}
-                        <h3 style="font-size: 1.05rem; margin-bottom: 0.3rem;">
-                            <a href="{% url 'pattern_detail' pattern.pk %}" style="color: inherit; text-decoration: none;">{{ pattern.title }}</a>
-                        </h3>
-                        <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 0.6rem;">
-                            {{ pattern.get_technique_display }} · {{ pattern.get_product_type_display }}
-                            {% if not pattern.is_public %} · приватная{% endif %}
-                        </p>
-                        <a href="{% url 'pattern_editor' pattern.pk %}" class="btn" style="font-size: 0.8rem; padding: 0.3rem 0.7rem;">Редактировать</a>
-                        <a href="{% url 'pattern_delete' pattern.pk %}" class="btn btn-secondary" style="font-size: 0.8rem; padding: 0.3rem 0.7rem; margin-left: 0.3rem;">Удалить</a>
-                    </div>
-                {% empty %}
-                    <p>У вас пока нет схем. <a href="{% url 'pattern_create' %}">Создать первую</a></p>
-                {% endfor %}
-            </div>
+            <form method="post"
+                enctype="multipart/form-data"
+                class="styled-form profile-edit-form">
+
+                {% csrf_token %}
+
+                <p class="profile-visibility-hint">
+
+                    Аватар, информация о себе, город и ссылка
+                    на сайт отображаются в публичном профиле.
+                    Электронная почта остаётся приватной.
+
+                </p>
+
+                {{ form.as_p }}
+
+                <button type="submit" class="btn">
+
+                    Сохранить
+
+                </button>
+
+            </form>
+
         </details>
+
     </div>
+
+    <section class="card profile-section">
+
+        <details>
+
+            <summary class="favorites-summary">
+
+                <strong>Мои схемы</strong>
+
+                <span aria-hidden="true">▼</span>
+
+            </summary>
+
+            <div class="my-patterns-grid">
+
+                {% for pattern in my_patterns %}
+
+                    <article class="card favorite-card my-pattern-card">
+
+                        <a href="{% url 'pattern_detail' pattern.pk %}">
+
+                            {% if pattern.preview_image %}
+
+                                <img
+                                    src="{% url 'pattern_preview' pattern.pk %}"
+                                    alt="{{ pattern.title }}"
+                                    class="favorite-preview"
+                                    loading="lazy"
+                                >
+
+                            {% else %}
+
+                                <div class="favorite-placeholder">
+                                    Нет превью
+                                </div>
+
+                            {% endif %}
+
+                        </a>
+
+                        <h3>
+
+                            <a href="{% url 'pattern_detail' pattern.pk %}">
+
+                                {{ pattern.title }}
+
+                            </a>
+
+                        </h3>
+
+                        <p class="favorite-meta">
+
+                            {{ pattern.get_technique_display }} ·
+                            {{ pattern.get_product_type_display }}
+
+                        </p>
+
+                        <div class="my-pattern-visibility">
+
+                            {% if pattern.is_public %}
+
+                                <span class="visibility-badge visibility-public">
+                                    Публичная
+                                </span>
+
+                            {% else %}
+
+                                <span class="visibility-badge visibility-private">
+                                    Приватная
+                                </span>
+
+                            {% endif %}
+
+                        </div>
+
+                        <div class="my-pattern-actions">
+
+                            <a href="{% url 'pattern_editor' pattern.pk %}"
+                            class="btn">
+
+                                Редактировать
+
+                            </a>
+
+                            <a href="{% url 'pattern_delete' pattern.pk %}"
+                            class="btn btn-delete-outline">
+
+                                Удалить
+
+                            </a>
+
+                        </div>
+
+                    </article>
+
+                {% empty %}
+
+                    <div class="favorites-empty">
+
+                        <p>У вас пока нет схем.</p>
+
+                        <a href="{% url 'pattern_create' %}"
+                        class="btn">
+
+                            Создать первую схему
+
+                        </a>
+
+                    </div>
+
+                {% endfor %}
+
+            </div>
+
+        </details>
+
+    </section>
 
     <div class="card favorites-section">
 
@@ -167,24 +305,24 @@
 
                         <p class="favorite-meta">
 
-                            Автор:
+                        Автор:
 
-                            {% if pattern.author.is_active %}
+                        {% if pattern.author.is_active %}
 
-                                <a
-                                    href="{% url 'author_profile' pattern.author.pk %}"
-                                    class="author-link"
-                                >
-                                    {{ pattern.author.username }}
-                                </a>
-
-                            {% else %}
-
+                            <a
+                                href="{% url 'author_profile' pattern.author.pk %}"
+                                class="author-link"
+                            >
                                 {{ pattern.author.username }}
+                            </a>
 
-                            {% endif %}
+                        {% else %}
 
-                        </p>
+                            {{ pattern.author.username }}
+
+                        {% endif %}
+
+                    </p>
 
                         <p class="favorite-meta">
                             ♥ {{ pattern.likes_count }}

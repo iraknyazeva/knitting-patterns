@@ -4,42 +4,51 @@
 
 {% block content %}
 
-<div class="card" style="margin-bottom: 2rem; text-align: center;">
+{% if not user.is_authenticated %}
 
-    <h1>Добро пожаловать</h1>
+    <section class="card gallery-welcome">
 
-    <p>
-        Сайт для создания и хранения схем вязания.<br>
-        Здесь вы можете смотреть готовые схемы<br>
-        После регистрации вы сможете создавать свои схемы
-        и делиться ими с другими пользователями
-    </p>
+        <div class="gallery-welcome-content">
 
-    {% if not user.is_authenticated %}
+            <h1>Создавайте схемы для вязания</h1>
 
-        <p style="margin-top: 1rem;">
+            <p>
 
-            <a href="{% url 'register' %}" class="btn">
-                Зарегистрироваться
-            </a>
+                Создавайте собственные схемы для спиц
+                и крючка, сохраняйте любимые узоры
+                и делитесь своими работами.
 
-            <a
-                href="{% url 'login' %}"
-                class="btn btn-secondary"
-                style="margin-left: 0.5rem;"
-            >
-                Войти
-            </a>
+            </p>
 
-        </p>
+            <div class="gallery-welcome-actions">
 
-    {% endif %}
+                <a href="{% url 'register' %}"
+                   class="btn">
+                    Зарегистрироваться
+                </a>
 
-</div>
+                <a href="{% url 'login' %}"
+                   class="btn btn-secondary">
+                    Войти
+                </a>
 
-<h2 class="gallery-heading">
-    Галерея схем
-</h2>
+            </div>
+
+        </div>
+
+    </section>
+
+    <h2 class="gallery-heading">
+        Галерея схем
+    </h2>
+
+{% else %}
+
+    <h1 class="gallery-heading">
+        Галерея схем
+    </h1>
+
+{% endif %}
 
 <!-- Поиск и фильтры -->
 

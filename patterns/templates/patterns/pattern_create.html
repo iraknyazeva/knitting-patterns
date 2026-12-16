@@ -3,13 +3,37 @@
 {% block title %}Создать схему{% endblock %}
 
 {% block content %}
-<div class="card" style="max-width: 600px; margin: 2rem auto;">
+
+<div class="card page-form-card">
+
     <h1>Создать схему</h1>
-    <form method="post" class="pattern-create-form">
+
+    <form method="post"
+          class="pattern-create-form styled-form">
+
         {% csrf_token %}
+
         {{ form.as_p }}
-        <button type="submit" class="btn">Перейти к редактору</button>
-        <a href="{% url 'home' %}" class="btn btn-secondary" style="margin-left: 0.5rem;">Отмена</a>
+
+        <div class="form-actions">
+
+            <button type="submit" class="btn">
+
+                Перейти к редактору
+
+            </button>
+
+            <a href="{% url 'home' %}"
+               class="btn btn-secondary">
+
+                Отмена
+
+            </a>
+
+        </div>
+
     </form>
+
 </div>
+
 {% endblock %}

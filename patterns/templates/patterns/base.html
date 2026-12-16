@@ -1,59 +1,137 @@
 {% load static %}
 <!DOCTYPE html>
 <html lang="ru">
+
 <head>
+
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Схемы для вязания{% endblock %}</title>
-    <link rel="stylesheet" href="{% static 'patterns/css/style.css' %}?v=10">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>
+        {% block title %}Схемы для вязания{% endblock %}
+    </title>
+
+    <link rel="stylesheet"
+          href="{% static 'patterns/css/style.css' %}?v=11">
+
 </head>
+
 <body>
-    <header>
-        <div class="container">
+
+    <header class="site-header">
+
+        <div class="container header-content">
+
             <div class="logo">
-                <a href="{% url 'home' %}">Knitting Patterns</a>
+
+                <a href="{% url 'home' %}">
+                    Knitting Patterns
+                </a>
+
             </div>
-                <nav>
-                    <a href="{% url 'home' %}">Главная</a>
-                    {% if user.is_authenticated %}
-                        <a href="{% url 'pattern_create' %}">Создать схему</a>
-                        <a href="{% url 'profile' %}">Профиль</a>
-                        <form method="post" action="{% url 'logout' %}"
-                            class="logout-form">
-                            {% csrf_token %}
-                            <button type="submit" class="logout-button">
-                                Выход
-                            </button>
-                        </form>
-                    {% else %}
-                        <a href="{% url 'login' %}">Вход</a>
-                        <a href="{% url 'register' %}">Регистрация</a>
-                    {% endif %}
-                </nav>
+
+            <nav class="site-nav"
+                 aria-label="Основное меню">
+
+                <a href="{% url 'home' %}"
+                   class="nav-link">
+                    Главная
+                </a>
+
+                {% if user.is_authenticated %}
+
+                    <a href="{% url 'pattern_create' %}"
+                       class="nav-link nav-primary">
+                        + Создать схему
+                    </a>
+
+                    <a href="{% url 'profile' %}"
+                       class="nav-link">
+                        Профиль
+                    </a>
+
+                    <form method="post"
+                          action="{% url 'logout' %}"
+                          class="logout-form">
+
+                        {% csrf_token %}
+
+                        <button type="submit"
+                                class="logout-button">
+                            Выход
+                        </button>
+
+                    </form>
+
+                {% else %}
+
+                    <a href="{% url 'login' %}"
+                       class="nav-link">
+                        Вход
+                    </a>
+
+                    <a href="{% url 'register' %}"
+                       class="nav-link nav-primary">
+                        Регистрация
+                    </a>
+
+                {% endif %}
+
+            </nav>
+
         </div>
+
     </header>
 
-    <main>
+    <main class="site-main">
+
         <div class="container">
+
             {% if messages %}
-                <div class="messages">
+
+                <div class="messages"
+                     aria-live="polite">
+
                     {% for message in messages %}
-                        <div class="message {{ message.tags }}">{{ message }}</div>
+
+                        <div class="message {{ message.tags }}">
+                            {{ message }}
+                        </div>
+
                     {% endfor %}
+
                 </div>
+
             {% endif %}
 
             {% block content %}
             {% endblock %}
+
         </div>
+
     </main>
 
-    <footer>
-        <div class="container">
-            <p>Сайт для создания схем вязания</p>
+    <footer class="site-footer">
+
+        <div class="container footer-content">
+
+            <span class="footer-logo">
+                Knitting Patterns
+            </span>
+
+            <p>
+                Сайт для создания схем вязания
+            </p>
+
         </div>
+
     </footer>
 
-    {% block extra_js %}{% endblock %}
+    {% block extra_js %}
+    {% endblock %}
+
 </body>
+
 </html>

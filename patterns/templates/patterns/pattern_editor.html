@@ -7,7 +7,7 @@
 {% block content %}
 
 <link rel="stylesheet"
-      href="{% static 'patterns/css/editor.css' %}?v=1">
+      href="{% static 'patterns/css/editor.css' %}?v=2">
 
 <div class="card" id="pattern-editor"
      data-width="{{ pattern.grid_width }}"
@@ -24,7 +24,9 @@
 
     {% csrf_token %}
 
-    <div class="editor-toolbar">
+    <div class="editor-toolbar editor-tools"
+        role="group"
+        aria-label="Инструменты рисования">
 
         <button type="button" class="editor-btn active"
                 data-tool="brush">Кисть</button>
@@ -46,7 +48,9 @@
 
     </div>
 
-    <div class="editor-toolbar">
+    <div class="editor-toolbar editor-transform"
+        role="group"
+        aria-label="Работа с выделением">
 
         <button type="button" class="editor-btn"
                 id="mirror-horizontal">Отразить ↔</button>
@@ -98,7 +102,9 @@
         Выберите символ
     </p>
 
-    <div class="editor-toolbar">
+    <div class="editor-toolbar editor-zoom"
+        role="group"
+        aria-label="Масштаб">
 
         <button type="button" class="editor-btn"
                 id="zoom-out">−</button>
@@ -125,7 +131,9 @@
         <span id="save-status">Нет изменений</span>
     </div>
 
-    <div class="editor-toolbar">
+    <div class="editor-toolbar editor-actions"
+        role="group"
+        aria-label="Управление схемой">
 
         <button type="button" class="btn"
                 id="save-btn">Сохранить схему</button>

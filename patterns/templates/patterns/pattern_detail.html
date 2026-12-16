@@ -4,21 +4,36 @@
 
 {% block content %}
 
-<div class="card">
+<div class="card pattern-detail-card">
 
-    <h1>{{ pattern.title }}</h1>
+    <div class="pattern-detail-heading">
 
-    <p style="color: var(--text-muted); margin-bottom: 1rem;">
+        <h1>{{ pattern.title }}</h1>
+
+        {% if not pattern.is_public %}
+
+            <span class="visibility-badge visibility-private">
+                Приватная схема
+            </span>
+
+        {% endif %}
+
+    </div>
+
+    <p class="pattern-detail-meta">
+
         {{ pattern.get_technique_display }} ·
         {{ pattern.get_product_type_display }} ·
+
         Автор:
+
         {% if pattern.author.is_active %}
 
-            <a
-                href="{% url 'author_profile' pattern.author.pk %}"
-                class="author-link"
-            >
+            <a href="{% url 'author_profile' pattern.author.pk %}"
+               class="author-link">
+
                 {{ pattern.author.username }}
+
             </a>
 
         {% else %}
@@ -26,39 +41,66 @@
             {{ pattern.author.username }}
 
         {% endif %}
+
     </p>
 
     {% if pattern.preview_image %}
 
-        <img
-            src="{% url 'pattern_preview' pattern.pk %}"
-            alt="{{ pattern.title }}"
-            style="max-width: 100%; border-radius: 8px; margin-bottom: 1.5rem;"
-        >
+        <div class="detail-preview-frame">
+
+            <img
+                src="{% url 'pattern_preview' pattern.pk %}"
+                alt="{{ pattern.title }}"
+                class="detail-preview"
+            >
+
+        </div>
 
     {% else %}
 
-        <p style="color: #999;">
-            Превью ещё не создано.
-            Сохраните схему в редакторе.
-        </p>
+        <div class="detail-preview-empty">
+
+            <p>Превью ещё не создано.</p>
+
+            {% if user.is_authenticated and user == pattern.author %}
+
+                <p>Сохраните схему в редакторе.</p>
+
+            {% endif %}
+
+        </div>
 
     {% endif %}
 
-    {% if pattern.description %}
-        {{ pattern.description|linebreaks }}
-    {% endif %}
+    <div class="detail-statistics">
 
-    <p style="margin-top: 1rem; color: var(--text-muted);">
+        <span>
+            Сетка: {{ pattern.grid_width }} × {{ pattern.grid_height }}
+        </span>
 
-        Сетка: {{ pattern.grid_width }} × {{ pattern.grid_height }} ·
-        Просмотров: {{ pattern.views_count }}
+        <span>
+            Просмотров: {{ pattern.views_count }}
+        </span>
 
         {% if not user.is_authenticated or not pattern.is_public %}
-            · Лайков: {{ pattern.likes_count }}
+
+            <span>
+                Лайков: {{ pattern.likes_count }}
+            </span>
+
         {% endif %}
 
-    </p>
+    </div>
+
+    {% if pattern.description %}
+
+        <div class="pattern-detail-description">
+
+            {{ pattern.description|linebreaks }}
+
+        </div>
+
+    {% endif %}
 
     {% if pattern.is_public %}
 
@@ -177,7 +219,7 @@
 
     {% if user.is_authenticated and user == pattern.author %}
 
-        <div class="pattern-actions">
+        <div class="pattern-actions pattern-owner-actions">
 
             <a
                 href="{% url 'pattern_editor' pattern.pk %}"
@@ -195,7 +237,7 @@
 
             <a
                 href="{% url 'pattern_delete' pattern.pk %}"
-                class="btn btn-secondary"
+                class="btn btn-delete-outline"
             >
                 Удалить
             </a>
