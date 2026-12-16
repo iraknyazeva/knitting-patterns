@@ -26,13 +26,59 @@
             Лайков: {{ pattern.likes_count }}
         </p>
 
-        {% if user.is_authenticated %}
-            <div style="margin-top: 1.5rem;">
-                <button class="btn" disabled>Лайк (скоро)</button>
-                <button class="btn btn-secondary" disabled style="margin-left: 0.5rem;">Скачать (скоро)</button>
-            </div>
-        {% else %}
-            <p style="margin-top: 1.5rem;"><a href="{% url 'login' %}">Войдите</a>, чтобы лайкать и скачивать схемы.</p>
+        
+        {% if pattern.is_public %}
+
+            {% if user.is_authenticated %}
+
+                <div class="pattern-actions">
+
+                    <form method="post"
+                        action="{% url 'toggle_like' pattern.pk %}"
+                        class="like-form">
+
+                        {% csrf_token %}
+
+                        <button type="submit"
+                                class="like-button {% if is_liked %}liked{% endif %}"
+                                aria-pressed="{{ is_liked|yesno:'true,false' }}">
+
+                            <span class="like-heart">
+                                {% if is_liked %}♥{% else %}♡{% endif %}
+                            </span>
+
+                            {% if is_liked %}
+                                В избранном
+                            {% else %}
+                                В избранное
+                            {% endif %}
+
+                            <span class="like-count">
+                                {{ pattern.likes_count }}
+                            </span>
+
+                        </button>
+
+                    </form>
+
+                    <button type="button"
+                            class="btn btn-secondary"
+                            disabled>
+                        Скачать (скоро)
+                    </button>
+
+                </div>
+
+            {% else %}
+
+                <p style="margin-top: 1.5rem;">
+                    <a href="{% url 'login' %}">Войдите</a>,
+                    чтобы добавлять схемы в избранное
+                    и скачивать их.
+                </p>
+
+            {% endif %}
+
         {% endif %}
 
         {% if user.is_authenticated and user == pattern.author %}

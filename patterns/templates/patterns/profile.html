@@ -89,4 +89,102 @@
             </div>
         </details>
     </div>
+
+    <div class="card favorites-section">
+
+        <details open>
+
+            <summary class="favorites-summary">
+                <strong>
+                    Избранное ({{ favorite_patterns|length }})
+                </strong>
+                <span>▼</span>
+            </summary>
+
+            <div class="favorites-grid">
+
+                {% for pattern in favorite_patterns %}
+
+                    <div class="card favorite-card">
+
+                        <a href="{% url 'pattern_detail' pattern.pk %}">
+
+                            {% if pattern.preview_image %}
+
+                                <img
+                                    src="{% url 'pattern_preview' pattern.pk %}"
+                                    alt="{{ pattern.title }}"
+                                    class="favorite-preview"
+                                    loading="lazy"
+                                >
+
+                            {% else %}
+
+                                <div class="favorite-placeholder">
+                                    Нет превью
+                                </div>
+
+                            {% endif %}
+
+                        </a>
+
+                        <h3>
+                            <a href="{% url 'pattern_detail' pattern.pk %}">
+                                {{ pattern.title }}
+                            </a>
+                        </h3>
+
+                        <p class="favorite-meta">
+                            {{ pattern.get_technique_display }} ·
+                            {{ pattern.get_product_type_display }}
+                        </p>
+
+                        <p class="favorite-meta">
+                            Автор: {{ pattern.author.username }}
+                        </p>
+
+                        <p class="favorite-meta">
+                            ♥ {{ pattern.likes_count }}
+                        </p>
+
+                        <form method="post"
+                            action="{% url 'toggle_like' pattern.pk %}"
+                            class="like-form">
+
+                            {% csrf_token %}
+
+                            <input type="hidden"
+                                name="source"
+                                value="profile">
+
+                            <button type="submit"
+                                    class="remove-favorite">
+                                Убрать из избранного
+                            </button>
+
+                        </form>
+
+                    </div>
+
+                {% empty %}
+
+                    <div class="favorites-empty">
+
+                        <p>У вас пока нет избранных схем.</p>
+
+                        <a href="{% url 'pattern_list' %}"
+                        class="btn btn-secondary">
+                            Перейти в галерею
+                        </a>
+
+                    </div>
+
+                {% endfor %}
+
+            </div>
+
+        </details>
+
+    </div>
+
 {% endblock %}

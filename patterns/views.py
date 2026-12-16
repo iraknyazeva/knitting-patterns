@@ -35,6 +35,9 @@ from uuid import uuid4
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from .models import Like
+from django.views.decorators.http import require_POST
+
 from .editor import (
     get_symbols,
     validate_grid_data,
@@ -242,27 +245,40 @@ def pattern_list(request):
 
 
 
-def pattern_detail(request, pk):
-    # По умолчанию доступны только публичные схемы
-    available_patterns = Pattern.objects.filter(is_public=True)
 
-    # Авторизованному пользователю также доступны его схемы
+def pattern_detail(request, pk):
+
+    available_patterns = Pattern.objects.filter(
+        is_public=True
+    )
+
     if request.user.is_authenticated:
         available_patterns = Pattern.objects.filter(
             Q(is_public=True) | Q(author=request.user)
         )
 
-    # Получаем схему с учётом прав доступа
-    pattern = get_object_or_404(available_patterns, pk=pk)
+    pattern = get_object_or_404(
+        available_patterns,
+        pk=pk
+    )
 
-    # Увеличиваем счётчик просмотров
     Pattern.objects.filter(pk=pattern.pk).update(
         views_count=F('views_count') + 1
     )
+
     pattern.refresh_from_db(fields=['views_count'])
+
+    is_liked = False
+
+    if request.user.is_authenticated:
+        is_liked = Like.objects.filter(
+            user=request.user,
+            pattern=pattern
+        ).exists()
 
     context = {
         'pattern': pattern,
+        'is_liked': is_liked,
     }
 
     return render(
@@ -270,6 +286,7 @@ def pattern_detail(request, pk):
         'patterns/pattern_detail.html',
         context
     )
+
     
 
 @never_cache
@@ -316,32 +333,69 @@ def pattern_edit(request, pk):
         form = PatternForm(instance=pattern)
     return render(request, 'patterns/pattern_form.html', {'form': form, 'title': 'Редактировать схему', 'pattern': pattern})
 
+
 @login_required
 def profile(request):
-    profile_obj, created = Profile.objects.get_or_create(user=request.user)
+
+    profile_obj, created = Profile.objects.get_or_create(
+        user=request.user
+    )
 
     if request.method == 'POST':
-        form = ProfileForm(request.POST, request.FILES, instance=profile_obj)
+
+        form = ProfileForm(
+            request.POST,
+            request.FILES,
+            instance=profile_obj
+        )
+
         if form.is_valid():
             form.save()
-            messages.success(request, 'Профиль обновлён.')
+
+            messages.success(
+                request,
+                'Профиль обновлён.'
+            )
+
             return redirect('profile')
+
     else:
         form = ProfileForm(instance=profile_obj)
 
-    my_patterns = Pattern.objects.filter(author=request.user).order_by('-created_at')
+    my_patterns = Pattern.objects.filter(
+        author=request.user
+    ).order_by('-created_at')
 
-    total_likes = my_patterns.aggregate(total=Sum('likes_count'))['total'] or 0
-    total_views = my_patterns.aggregate(total=Sum('views_count'))['total'] or 0
-    
+    favorite_patterns = Pattern.objects.filter(
+        likes__user=request.user,
+        is_public=True
+    ).select_related('author').order_by(
+        '-likes__created_at'
+    )
+
+    total_likes = my_patterns.aggregate(
+        total=Sum('likes_count')
+    )['total'] or 0
+
+    total_views = my_patterns.aggregate(
+        total=Sum('views_count')
+    )['total'] or 0
+
     context = {
         'form': form,
         'profile': profile_obj,
         'my_patterns': my_patterns,
+        'favorite_patterns': favorite_patterns,
         'total_likes': total_likes,
         'total_views': total_views,
     }
-    return render(request, 'patterns/profile.html', context)
+
+    return render(
+        request,
+        'patterns/profile.html',
+        context
+    )
+
 
 @login_required
 def pattern_create(request):
@@ -481,3 +535,33 @@ def pattern_editor(request, pk):
         context
     )
 
+
+
+@login_required
+@require_POST
+def toggle_like(request, pk):
+
+    with transaction.atomic():
+
+        pattern = get_object_or_404(
+            Pattern.objects.select_for_update(),
+            pk=pk,
+            is_public=True
+        )
+
+        like, created = Like.objects.get_or_create(
+            user=request.user,
+            pattern=pattern
+        )
+
+        if not created:
+            like.delete()
+
+        pattern.likes_count = pattern.likes.count()
+
+        pattern.save(update_fields=['likes_count'])
+
+    if request.POST.get('source') == 'profile':
+        return redirect('profile')
+
+    return redirect('pattern_detail', pk=pattern.pk)

@@ -21,4 +21,6 @@ urlpatterns = [
     path('patterns/<int:pk>/delete/', views.pattern_delete, name='pattern_delete'),
 
     path('profile/', views.profile, name='profile'),
+    
+    path('patterns/<int:pk>/like/', views.toggle_like, name='toggle_like'),
 ]
