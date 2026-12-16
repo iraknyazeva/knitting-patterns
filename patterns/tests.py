@@ -34,7 +34,8 @@ class PatternSocialTests(TestCase):
         self.pattern = Pattern.objects.create(
             title='Тестовая схема',
             author=self.author,
-            is_public=True
+            is_public=True,
+            moderation_status=Pattern.ModerationStatus.APPROVED
         )
 
         self.client.force_login(self.reader)
@@ -282,7 +283,8 @@ class CommentTests(TestCase):
         self.pattern = Pattern.objects.create(
             title='Схема для комментариев',
             author=self.author,
-            is_public=True
+            is_public=True,
+            moderation_status=Pattern.ModerationStatus.APPROVED
         )
 
         self.client.force_login(self.reader)
@@ -528,6 +530,7 @@ class AuthorProfileTests(TestCase):
             title='Публичная схема автора',
             author=self.author,
             is_public=True,
+            moderation_status=Pattern.ModerationStatus.APPROVED,
             likes_count=3
         )
 
@@ -796,6 +799,7 @@ class GalleryTests(TestCase):
             technique='knitting',
             product_type='scarf',
             is_public=True,
+            moderation_status=Pattern.ModerationStatus.APPROVED,
             likes_count=8,
             views_count=11
         )
@@ -806,6 +810,7 @@ class GalleryTests(TestCase):
             technique='crochet',
             product_type='scarf',
             is_public=True,
+            moderation_status=Pattern.ModerationStatus.APPROVED,
             likes_count=15,
             views_count=12
         )
@@ -816,6 +821,7 @@ class GalleryTests(TestCase):
             technique='knitting',
             product_type='sweater',
             is_public=True,
+            moderation_status=Pattern.ModerationStatus.APPROVED,
             likes_count=3,
             views_count=32
         )
@@ -972,7 +978,8 @@ class GalleryTests(TestCase):
                 title=f'Ажурный узор {number}',
                 author=self.author,
                 technique='knitting',
-                is_public=True
+                is_public=True,
+                moderation_status=Pattern.ModerationStatus.APPROVED
             )
 
         response = self.client.get(
@@ -1053,7 +1060,8 @@ class PatternDownloadTests(TestCase):
         self.public_pattern = Pattern.objects.create(
             title='Ажурные листья',
             author=self.author,
-            is_public=True
+            is_public=True,
+            moderation_status=Pattern.ModerationStatus.APPROVED
         )
 
         self.private_pattern = Pattern.objects.create(
@@ -1191,7 +1199,8 @@ class PatternDownloadTests(TestCase):
         pattern = Pattern.objects.create(
             title='Схема без изображения',
             author=self.author,
-            is_public=True
+            is_public=True,
+            moderation_status=Pattern.ModerationStatus.APPROVED
         )
 
         self.client.force_login(self.reader)
@@ -1642,3 +1651,590 @@ class AccountTests(TestCase):
                 finally:
 
                     response.close()
+                    
+class PatternModerationTests(TestCase):
+
+    def setUp(self):
+
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+
+        media_settings = override_settings(
+            MEDIA_ROOT=directory.name
+        )
+
+        media_settings.enable()
+        self.addCleanup(media_settings.disable)
+
+        self.author = User.objects.create_user(
+            username='moderation_author'
+        )
+
+        self.reader = User.objects.create_user(
+            username='moderation_reader'
+        )
+
+        self.administrator = User.objects.create_superuser(
+            username='moderation_admin',
+            email='moderation@example.com',
+            password='Admin!Password73',
+        )
+
+        self.pattern = Pattern.objects.create(
+            title='Схема на проверке',
+            author=self.author,
+            is_public=True,
+            grid_width=2,
+            grid_height=2,
+            moderation_status=Pattern.ModerationStatus.PENDING,
+        )
+
+        buffer = io.BytesIO()
+
+        Image.new(
+            'RGB', (20, 20), '#ffffff'
+        ).save(buffer, format='PNG')
+
+        self.pattern.preview_image.save(
+            'moderation_test.png',
+            ContentFile(buffer.getvalue()),
+        )
+
+        self.review_url = reverse(
+            'admin:patterns_pattern_change',
+            args=[self.pattern.pk],
+        )
+
+    def save_editor(self, pattern):
+
+        self.client.force_login(self.author)
+
+        return self.client.post(
+            reverse(
+                'pattern_editor',
+                args=[pattern.pk]
+            ),
+            {'grid_data': {'cells': {}}},
+            content_type='application/json',
+        )
+
+    def review(self, status, reason='', revision=None):
+
+        self.client.force_login(self.administrator)
+
+        if revision is None:
+            self.pattern.refresh_from_db()
+            revision = self.pattern.moderation_revision
+
+        return self.client.post(
+            self.review_url,
+            {
+                'moderation_status': status,
+                'moderation_reason': reason,
+                'review_revision': revision,
+                '_save': 'Сохранить',
+            },
+        )
+
+    def test_new_public_pattern_waits_for_editor_save(self):
+
+        self.client.force_login(self.author)
+
+        response = self.client.post(
+            reverse('pattern_create'),
+            {
+                'title': 'Новая схема',
+                'description': '',
+                'technique': 'knitting',
+                'product_type': 'other',
+                'grid_width': 2,
+                'grid_height': 2,
+                'is_public': 'on',
+            }
+        )
+
+        pattern = Pattern.objects.get(
+            title='Новая схема'
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('pattern_editor', args=[pattern.pk]),
+        )
+
+        self.assertEqual(
+            pattern.moderation_status,
+            Pattern.ModerationStatus.DRAFT,
+        )
+
+        self.assertFalse(pattern.is_published)
+
+        response = self.save_editor(pattern)
+
+        self.assertEqual(response.status_code, 200)
+
+        pattern.refresh_from_db()
+
+        self.assertEqual(
+            pattern.moderation_status,
+            Pattern.ModerationStatus.PENDING,
+        )
+
+        self.assertFalse(pattern.is_published)
+        self.assertTrue(pattern.preview_image)
+
+    def test_private_pattern_does_not_need_moderation(self):
+
+        pattern = Pattern.objects.create(
+            title='Приватная схема',
+            author=self.author,
+            is_public=False,
+            grid_width=2,
+            grid_height=2,
+        )
+
+        response = self.save_editor(pattern)
+
+        self.assertEqual(response.status_code, 200)
+
+        pattern.refresh_from_db()
+
+        self.assertEqual(
+            pattern.moderation_status,
+            Pattern.ModerationStatus.DRAFT,
+        )
+
+        url = reverse(
+            'pattern_detail',
+            args=[pattern.pk]
+        )
+
+        self.assertEqual(
+            self.client.get(url).status_code,
+            200
+        )
+
+        self.client.force_login(self.reader)
+
+        self.assertEqual(
+            self.client.get(url).status_code,
+            404
+        )
+
+    def test_pending_pattern_is_hidden_everywhere(self):
+
+        Favorite.objects.create(
+            user=self.reader,
+            pattern=self.pattern
+        )
+
+        comment = Comment.objects.create(
+            user=self.reader,
+            pattern=self.pattern,
+            text='Существующий комментарий',
+        )
+
+        pk = self.pattern.pk
+
+        response = self.client.get(reverse('home'))
+
+        self.assertNotIn(
+            self.pattern,
+            response.context['page_obj'].object_list,
+        )
+
+        response = self.client.get(
+            reverse(
+                'author_profile',
+                args=[self.author.pk]
+            )
+        )
+
+        self.assertNotIn(
+            self.pattern,
+            response.context['page_obj'].object_list,
+        )
+
+        for name in (
+            'pattern_detail',
+            'pattern_preview'
+        ):
+
+            self.assertEqual(
+                self.client.get(
+                    reverse(name, args=[pk])
+                ).status_code,
+                404,
+            )
+
+        self.client.force_login(self.reader)
+
+        for name in (
+            'pattern_detail',
+            'pattern_preview',
+            'pattern_download'
+        ):
+
+            self.assertEqual(
+                self.client.get(
+                    reverse(name, args=[pk])
+                ).status_code,
+                404,
+            )
+
+        for name in (
+            'pattern_like',
+            'pattern_favorite'
+        ):
+
+            self.assertEqual(
+                self.client.post(
+                    reverse(name, args=[pk]),
+                    {'action': 'add'},
+                ).status_code,
+                404,
+            )
+
+        self.assertEqual(
+            self.client.post(
+                reverse('comment_create', args=[pk]),
+                {'text': 'Новый комментарий'},
+            ).status_code,
+            404,
+        )
+
+        for name in (
+            'comment_edit',
+            'comment_delete'
+        ):
+
+            self.assertEqual(
+                self.client.get(
+                    reverse(name, args=[comment.pk])
+                ).status_code,
+                404,
+            )
+
+        response = self.client.get(reverse('profile'))
+
+        self.assertNotIn(
+            self.pattern,
+            response.context['favorite_patterns'],
+        )
+
+    def test_approval_publishes_pattern(self):
+
+        response = self.review(
+            Pattern.ModerationStatus.APPROVED
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.pattern.refresh_from_db()
+
+        self.assertTrue(self.pattern.is_published)
+
+        self.client.logout()
+
+        response = self.client.get(reverse('home'))
+
+        self.assertIn(
+            self.pattern,
+            response.context['page_obj'].object_list,
+        )
+
+        response = self.client.get(
+            reverse(
+                'pattern_detail',
+                args=[self.pattern.pk]
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        response = self.client.get(
+            reverse(
+                'pattern_preview',
+                args=[self.pattern.pk]
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        response.close()
+
+        self.client.force_login(self.reader)
+
+        response = self.client.get(
+            reverse(
+                'pattern_download',
+                args=[self.pattern.pk]
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        response.close()
+
+    def test_rejection_requires_reason(self):
+
+        response = self.review(
+            Pattern.ModerationStatus.REJECTED
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertIn(
+            'moderation_reason',
+            response.context['adminform'].form.errors,
+        )
+
+        response = self.review(
+            Pattern.ModerationStatus.REJECTED,
+            'Исправьте условные обозначения.',
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.pattern.refresh_from_db()
+
+        self.assertEqual(
+            self.pattern.moderation_status,
+            Pattern.ModerationStatus.REJECTED,
+        )
+
+        self.assertFalse(self.pattern.is_published)
+
+        self.client.force_login(self.author)
+
+        response = self.client.get(
+            reverse(
+                'pattern_detail',
+                args=[self.pattern.pk]
+            )
+        )
+
+        self.assertContains(
+            response,
+            'Исправьте условные обозначения.'
+        )
+
+        self.client.force_login(self.reader)
+
+        self.assertEqual(
+            self.client.get(
+                reverse(
+                    'pattern_detail',
+                    args=[self.pattern.pk]
+                )
+            ).status_code,
+            404,
+        )
+
+    def test_editor_save_resubmits_approved_pattern(self):
+
+        self.assertEqual(
+            self.review(
+                Pattern.ModerationStatus.APPROVED
+            ).status_code,
+            302,
+        )
+
+        Like.objects.create(
+            user=self.reader,
+            pattern=self.pattern
+        )
+
+        Favorite.objects.create(
+            user=self.reader,
+            pattern=self.pattern
+        )
+
+        Comment.objects.create(
+            user=self.reader,
+            pattern=self.pattern,
+            text='Хорошая схема',
+        )
+
+        response = self.save_editor(self.pattern)
+
+        self.assertEqual(response.status_code, 200)
+
+        self.pattern.refresh_from_db()
+
+        self.assertEqual(
+            self.pattern.moderation_status,
+            Pattern.ModerationStatus.PENDING,
+        )
+
+        self.assertFalse(self.pattern.is_published)
+
+        self.assertTrue(
+            Like.objects.filter(
+                pattern=self.pattern
+            ).exists()
+        )
+
+        self.assertTrue(
+            Favorite.objects.filter(
+                pattern=self.pattern
+            ).exists()
+        )
+
+        self.assertTrue(
+            Comment.objects.filter(
+                pattern=self.pattern
+            ).exists()
+        )
+
+        response = self.review(
+            Pattern.ModerationStatus.APPROVED
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.pattern.refresh_from_db()
+
+        self.assertTrue(self.pattern.is_published)
+
+    def test_metadata_edit_and_privacy_reset_moderation(self):
+
+        self.assertEqual(
+            self.review(
+                Pattern.ModerationStatus.APPROVED
+            ).status_code,
+            302,
+        )
+
+        self.client.force_login(self.author)
+
+        url = reverse(
+            'pattern_edit',
+            args=[self.pattern.pk]
+        )
+
+        data = {
+            'title': 'Обновлённое название',
+            'description': 'Новое описание',
+            'product_type': 'other',
+            'is_public': 'on',
+        }
+
+        response = self.client.post(url, data)
+
+        self.assertEqual(response.status_code, 302)
+
+        self.pattern.refresh_from_db()
+
+        self.assertEqual(
+            self.pattern.moderation_status,
+            Pattern.ModerationStatus.PENDING,
+        )
+
+        data.pop('is_public')
+
+        response = self.client.post(url, data)
+
+        self.assertEqual(response.status_code, 302)
+
+        self.pattern.refresh_from_db()
+
+        self.assertFalse(self.pattern.is_public)
+        self.assertFalse(self.pattern.is_published)
+
+        data['is_public'] = 'on'
+
+        response = self.client.post(url, data)
+
+        self.assertEqual(response.status_code, 302)
+
+        self.pattern.refresh_from_db()
+
+        self.assertEqual(
+            self.pattern.moderation_status,
+            Pattern.ModerationStatus.PENDING,
+        )
+
+    def test_cannot_approve_private_or_missing_preview(self):
+
+        self.pattern.is_public = False
+
+        self.pattern.reset_moderation()
+        self.pattern.save()
+
+        response = self.review(
+            Pattern.ModerationStatus.APPROVED
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.pattern.refresh_from_db()
+
+        self.assertFalse(self.pattern.is_published)
+
+        self.pattern.is_public = True
+        self.pattern.preview_image = None
+
+        self.pattern.reset_moderation()
+        self.pattern.save()
+
+        response = self.review(
+            Pattern.ModerationStatus.APPROVED
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.pattern.refresh_from_db()
+
+        self.assertFalse(self.pattern.is_published)
+
+    def test_stale_review_cannot_approve_new_revision(self):
+
+        revision = self.pattern.moderation_revision
+
+        self.assertEqual(
+            self.save_editor(self.pattern).status_code,
+            200,
+        )
+
+        response = self.review(
+            Pattern.ModerationStatus.APPROVED,
+            revision=revision,
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.pattern.refresh_from_db()
+
+        self.assertEqual(
+            self.pattern.moderation_status,
+            Pattern.ModerationStatus.PENDING,
+        )
+
+        self.assertFalse(self.pattern.is_published)
+
+    def test_staff_without_permissions_cannot_review(self):
+
+        self.reader.is_staff = True
+
+        self.reader.save(
+            update_fields=['is_staff']
+        )
+
+        self.client.force_login(self.reader)
+
+        response = self.client.post(
+            self.review_url,
+            {
+                'moderation_status':
+                    Pattern.ModerationStatus.APPROVED,
+                'moderation_reason': '',
+                'review_revision':
+                    self.pattern.moderation_revision,
+                '_save': 'Сохранить',
+            },
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+        self.pattern.refresh_from_db()
+
+        self.assertFalse(self.pattern.is_published)

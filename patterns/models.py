@@ -29,10 +29,17 @@ class Symbol(models.Model):
         return f'{self.name} ({self.code})'
 
 class Pattern(models.Model):
+    class ModerationStatus(models.TextChoices):
+        DRAFT = 'draft', 'Черновик'
+        PENDING = 'pending', 'На модерации'
+        APPROVED = 'approved', 'Опубликована'
+        REJECTED = 'rejected', 'Отклонена'
+    
     TECHNIQUE_CHOICES = [
         ('knitting', 'Спицы'),
         ('crochet', 'Крючок'),
     ]
+    
 
     title = models.CharField('Название', max_length=200)
     description = models.TextField('Описание', blank=True)
@@ -62,6 +69,9 @@ class Pattern(models.Model):
     grid_height = models.PositiveIntegerField('Высота сетки (ряды)', default=40)
     grid_data = models.JSONField('Данные сетки', default=dict, blank=True)
     is_public = models.BooleanField('Публичная', default=True)
+    moderation_status = models.CharField('Статус модерации', max_length=10, choices=ModerationStatus.choices, default=ModerationStatus.DRAFT, db_index=True,)
+    moderation_reason = models.CharField('Причина отклонения', max_length=500, blank=True, default='',)
+    moderation_revision = models.PositiveIntegerField(default=0, editable=False,)
     author = models.ForeignKey(User, on_delete=models.CASCADE, related_name='patterns', verbose_name='Автор')
     likes_count = models.PositiveIntegerField('Лайков', default=0)
     views_count = models.PositiveIntegerField('Просмотров', default=0)
@@ -78,6 +88,46 @@ class Pattern(models.Model):
 
     def __str__(self):
         return self.title
+    
+    @classmethod
+    def public_q(cls, prefix=''):
+        return models.Q(**{
+            f'{prefix}is_public': True,
+            f'{prefix}moderation_status': cls.ModerationStatus.APPROVED,
+        })
+
+    @property
+    def is_published(self):
+        return (
+            self.is_public
+            and self.moderation_status == self.ModerationStatus.APPROVED
+        )
+
+    @property
+    def publication_label(self):
+        if not self.is_public:
+            return 'Приватная'
+
+        return self.get_moderation_status_display()
+
+    @property
+    def publication_badge(self):
+        if not self.is_public:
+            return 'private'
+
+        if self.is_published:
+            return 'public'
+
+        return self.moderation_status
+
+    def reset_moderation(self):
+        if self.is_public and self.preview_image:
+            self.moderation_status = self.ModerationStatus.PENDING
+        else:
+            self.moderation_status = self.ModerationStatus.DRAFT
+
+        self.moderation_reason = ''
+        self.moderation_revision += 1
 
 class Like(models.Model):
     user = models.ForeignKey(

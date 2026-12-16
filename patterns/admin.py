@@ -9,6 +9,9 @@ from .models import (
     Profile
 )
 
+from django import forms
+from django.db import transaction
+
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
 from django.http import FileResponse, Http404
@@ -36,15 +39,104 @@ class SymbolAdmin(admin.ModelAdmin):
         return "—"
     icon_preview.short_description = 'Иконка'
 
+class PatternModerationForm(forms.ModelForm):
+
+    review_revision = forms.IntegerField(
+        widget=forms.HiddenInput
+    )
+
+    class Meta:
+        model = Pattern
+
+        fields = (
+            'moderation_status',
+            'moderation_reason',
+        )
+
+        widgets = {
+            'moderation_reason': forms.Textarea(
+                attrs={'rows': 3}
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+
+        super().__init__(*args, **kwargs)
+
+        self.initial['review_revision'] = (
+            self.instance.moderation_revision
+        )
+
+    def clean(self):
+
+        cleaned = super().clean()
+
+        if (
+            cleaned.get('review_revision')
+            != self.instance.moderation_revision
+        ):
+            raise forms.ValidationError(
+                'Схема изменилась после открытия страницы. '
+                'Обновите страницу и проверьте актуальную версию.'
+            )
+
+        status = cleaned.get('moderation_status')
+
+        reason = (
+            cleaned.get('moderation_reason') or ''
+        ).strip()
+
+        statuses = Pattern.ModerationStatus
+
+        if (
+            not self.instance.is_public
+            and status != statuses.DRAFT
+        ):
+            self.add_error(
+                'moderation_status',
+                'Приватную схему нельзя отправлять '
+                'на модерацию или публиковать.'
+            )
+
+        if status == statuses.APPROVED:
+
+            image = self.instance.preview_image
+
+            if not image or not image.storage.exists(image.name):
+
+                self.add_error(
+                    'moderation_status',
+                    'Нельзя одобрить схему '
+                    'без сохранённого изображения.'
+                )
+
+        if status == statuses.REJECTED and not reason:
+
+            self.add_error(
+                'moderation_reason',
+                'Укажите причину отклонения.'
+            )
+
+        if 'moderation_reason' in cleaned:
+
+            cleaned['moderation_reason'] = (
+                reason if status == statuses.REJECTED else ''
+            )
+
+        return cleaned
+
+
 @admin.register(Pattern)
 class PatternAdmin(admin.ModelAdmin):
+
+    form = PatternModerationForm
 
     list_display = (
         'title',
         'author',
         'technique',
         'product_type',
-        'is_public',
+        'publication_status',
         'likes_count',
         'views_count',
         'created_at'
@@ -54,6 +146,7 @@ class PatternAdmin(admin.ModelAdmin):
         'technique',
         'product_type',
         'is_public',
+        'moderation_status',
         'created_at'
     )
 
@@ -64,6 +157,10 @@ class PatternAdmin(admin.ModelAdmin):
     )
 
     readonly_fields = (
+        'title',
+        'description',
+        'product_type',
+        'is_public',
         'author',
         'technique',
         'grid_width',
@@ -86,6 +183,14 @@ class PatternAdmin(admin.ModelAdmin):
                 'product_type',
                 'author',
                 'is_public'
+            )
+        }),
+
+        ('Модерация', {
+            'fields': (
+                'moderation_status',
+                'moderation_reason',
+                'review_revision',
             )
         }),
 
@@ -194,26 +299,65 @@ class PatternAdmin(admin.ModelAdmin):
             content_type='image/png'
         )
 
+    @admin.display(description='Статус публикации')
+    def publication_status(self, obj):
+
+        return obj.publication_label
+
+    def get_queryset(self, request):
+
+        queryset = super().get_queryset(request)
+
+        match = request.resolver_match
+
+        if (
+            request.method == 'POST'
+            and match
+            and match.url_name == 'patterns_pattern_change'
+        ):
+
+            queryset = queryset.select_for_update()
+
+        return queryset
+
+    def changeform_view(
+        self,
+        request,
+        object_id=None,
+        form_url='',
+        extra_context=None
+    ):
+
+        if request.method == 'POST':
+
+            with transaction.atomic():
+
+                return super().changeform_view(
+                    request,
+                    object_id,
+                    form_url,
+                    extra_context
+                )
+
+        return super().changeform_view(
+            request,
+            object_id,
+            form_url,
+            extra_context
+        )
+
     def save_model(self, request, obj, form, change):
 
-        if change:
+        if change and form.has_changed():
 
-            obj.save(
-                update_fields=[
-                    *form.changed_data,
-                    'updated_at'
-                ]
-            )
+            obj.moderation_revision += 1
 
-        else:
-
-            super().save_model(
-                request,
-                obj,
-                form,
-                change
-            )
-
+            obj.save(update_fields=[
+                'moderation_status',
+                'moderation_reason',
+                'moderation_revision',
+                'updated_at',
+            ])
 
 @admin.register(Like)
 class LikeAdmin(admin.ModelAdmin):
@@ -278,7 +422,8 @@ class CommentAdmin(admin.ModelAdmin):
 
     list_filter = (
         'created_at',
-        'pattern__is_public'
+        'pattern__is_public',
+        'pattern__moderation_status',
     )
 
     search_fields = (

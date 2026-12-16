@@ -250,7 +250,7 @@ def pattern_list(request):
 
     patterns = (
         Pattern.objects
-        .filter(is_public=True)
+        .filter(Pattern.public_q())
         .select_related('author')
     )
 
@@ -276,7 +276,7 @@ def pattern_list(request):
 
     authors = (
         User.objects
-        .filter(patterns__is_public=True)
+        .filter(Pattern.public_q('patterns__'))
         .values('pk', 'username')
         .order_by('username', 'pk')
         .distinct()
@@ -402,18 +402,18 @@ def pattern_list(request):
 
 
 
-
+@never_cache
 @require_http_methods(['GET', 'HEAD'])
 def pattern_detail(request, pk):
 
     available_patterns = Pattern.objects.filter(
-        is_public=True
+        Pattern.public_q()
     )
 
     if request.user.is_authenticated:
 
         available_patterns = Pattern.objects.filter(
-            Q(is_public=True) | Q(author=request.user)
+            Pattern.public_q() | Q(author=request.user)
         )
 
     pattern = get_object_or_404(
@@ -443,7 +443,7 @@ def render_pattern_detail(
     is_favorite = False
     comments_page = None
 
-    if pattern.is_public:
+    if pattern.is_published:
 
         comments = Comment.objects.filter(
             pattern=pattern
@@ -496,12 +496,12 @@ def render_pattern_detail(
 @require_http_methods(['GET', 'HEAD'])
 def pattern_preview(request, pk):
     available_patterns = Pattern.objects.filter(
-        is_public=True
+        Pattern.public_q()
     )
 
     if request.user.is_authenticated:
         available_patterns = Pattern.objects.filter(
-            Q(is_public=True) | Q(author=request.user)
+            Pattern.public_q() | Q(author=request.user)
         )
 
     pattern = get_object_or_404(
@@ -524,25 +524,71 @@ def pattern_preview(request, pk):
 
 
 @login_required
+@require_http_methods(['GET', 'HEAD', 'POST'])
 def pattern_edit(request, pk):
-    pattern = get_object_or_404(Pattern, pk=pk, author=request.user)
     if request.method == 'POST':
-        form = PatternForm(request.POST, instance=pattern)
-        if form.is_valid():        
-            pattern = form.save(commit=False)
-            pattern.save(update_fields=[
-                'title',
-                'description',
-                'product_type',
-                'is_public',
-                'updated_at',
-            ])
-            
-            messages.success(request, 'Схема обновлена.')
-            return redirect('pattern_detail', pk=pattern.pk)
+
+        with transaction.atomic():
+
+            pattern = get_object_or_404(
+                Pattern.objects.select_for_update(),
+                pk=pk,
+                author=request.user,
+            )
+
+            form = PatternForm(
+                request.POST,
+                instance=pattern
+            )
+
+            if form.is_valid():
+
+                if form.has_changed():
+
+                    pattern = form.save(commit=False)
+
+                    pattern.reset_moderation()
+
+                    pattern.save(update_fields=[
+                        'title',
+                        'description',
+                        'product_type',
+                        'is_public',
+                        'moderation_status',
+                        'moderation_reason',
+                        'moderation_revision',
+                        'updated_at',
+                    ])
+
+                messages.success(
+                    request,
+                    'Схема обновлена.'
+                )
+
+                return redirect(
+                    'pattern_detail',
+                    pk=pattern.pk
+                )
+
     else:
+
+        pattern = get_object_or_404(
+            Pattern,
+            pk=pk,
+            author=request.user,
+        )
+
         form = PatternForm(instance=pattern)
-    return render(request, 'patterns/pattern_form.html', {'form': form, 'title': 'Редактировать схему', 'pattern': pattern})
+
+    return render(
+        request,
+        'patterns/pattern_form.html',
+        {
+            'form': form,
+            'title': 'Редактировать схему',
+            'pattern': pattern,
+        }
+    )
 
 
 @login_required
@@ -578,8 +624,8 @@ def profile(request):
     ).order_by('-created_at')
 
     favorite_patterns = Pattern.objects.filter(
-        favorites__user=request.user,
-        is_public=True
+        Pattern.public_q(),
+        favorites__user=request.user
     ).select_related('author').order_by(
         '-favorites__created_at',
         '-pk'
@@ -701,9 +747,14 @@ def pattern_editor(request, pk):
 
                 new_name = pattern.preview_image.name
 
+                pattern.reset_moderation()
+
                 pattern.save(update_fields=[
                     'grid_data',
                     'preview_image',
+                    'moderation_status',
+                    'moderation_reason',
+                    'moderation_revision',
                     'updated_at',
                 ])
 
@@ -788,8 +839,8 @@ def pattern_like(request, pk):
 
         pattern = get_object_or_404(
             Pattern.objects.select_for_update(),
-            pk=pk,
-            is_public=True
+            Pattern.public_q(),
+            pk=pk
         )
 
         if action == 'add':
@@ -827,8 +878,8 @@ def pattern_favorite(request, pk):
 
         pattern = get_object_or_404(
             Pattern.objects.select_for_update(),
-            pk=pk,
-            is_public=True
+            Pattern.public_q(),
+            pk=pk
         )
 
         if action == 'add':
@@ -863,8 +914,8 @@ def comment_create(request, pk):
 
         pattern = get_object_or_404(
             Pattern.objects.select_for_update(),
-            pk=pk,
-            is_public=True
+            Pattern.public_q(),
+            pk=pk
         )
 
         if form.is_valid():
@@ -901,9 +952,9 @@ def comment_edit(request, comment_id):
 
     comment = get_object_or_404(
         Comment.objects.select_related('pattern'),
+        Pattern.public_q('pattern__'),
         pk=comment_id,
-        user=request.user,
-        pattern__is_public=True
+        user=request.user
     )
 
     if request.method == 'POST':
@@ -960,9 +1011,9 @@ def comment_delete(request, comment_id):
 
     comment = get_object_or_404(
         Comment.objects.select_related('pattern'),
+        Pattern.public_q('pattern__'),
         pk=comment_id,
-        user=request.user,
-        pattern__is_public=True
+        user=request.user
     )
 
     pattern = comment.pattern
@@ -1009,8 +1060,8 @@ def author_profile(request, author_id):
     ).first()
 
     public_patterns = Pattern.objects.filter(
-        author=author,
-        is_public=True
+        Pattern.public_q(),
+        author=author
     ).order_by(
         '-created_at',
         '-pk'
@@ -1118,7 +1169,7 @@ def author_follow(request, author_id):
 def pattern_download(request, pk):
 
     available_patterns = Pattern.objects.filter(
-        Q(is_public=True) | Q(author=request.user)
+        Pattern.public_q() | Q(author=request.user)
     )
 
     pattern = get_object_or_404(

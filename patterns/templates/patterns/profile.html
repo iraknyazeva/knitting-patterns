@@ -195,21 +195,21 @@
 
                         <div class="my-pattern-visibility">
 
-                            {% if pattern.is_public %}
-
-                                <span class="visibility-badge visibility-public">
-                                    Публичная
-                                </span>
-
-                            {% else %}
-
-                                <span class="visibility-badge visibility-private">
-                                    Приватная
-                                </span>
-
-                            {% endif %}
+                            {% include 'patterns/publication_status.html' %}
 
                         </div>
+
+                        {% if pattern.is_public and pattern.moderation_status == 'rejected' %}
+
+                            <div class="moderation-note moderation-note-rejected">
+
+                                <strong>Причина отклонения:</strong>
+
+                                {{ pattern.moderation_reason }}
+
+                            </div>
+
+                        {% endif %}
 
                         <div class="my-pattern-actions">
 

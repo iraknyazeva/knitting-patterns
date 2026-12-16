@@ -1917,9 +1917,7 @@ header nav .logout-button:hover {
 
 }
 
-/* ========================================
-   БЛОК 7. ЕДИНЫЙ ДИЗАЙН
-   ======================================== */
+
 
 :root {
     --action-bg: #795f45;
@@ -1929,9 +1927,6 @@ header nav .logout-button:hover {
     --card-radius: 14px;
 }
 
-/* ========================================
-   Общая структура
-   ======================================== */
 
 body {
     font-size: 15px;
@@ -1985,9 +1980,6 @@ body {
     color: var(--action-hover);
 }
 
-/* ========================================
-   Шапка сайта
-   ======================================== */
 
 .site-header {
     padding: 0.85rem 0;
@@ -2060,9 +2052,6 @@ body {
     outline-offset: 3px;
 }
 
-/* ========================================
-   Подвал
-   ======================================== */
 
 .site-footer {
     padding: 1.6rem 0;
@@ -2086,9 +2075,7 @@ body {
     opacity: 0.85;
 }
 
-/* ========================================
-   Кнопки
-   ======================================== */
+
 
 .btn {
     display: inline-flex;
@@ -2165,9 +2152,6 @@ summary:focus-visible {
     outline-offset: 3px;
 }
 
-/* ========================================
-   Приветственный блок
-   ======================================== */
 
 .gallery-welcome {
     padding: clamp(1.5rem, 4vw, 3rem);
@@ -2205,9 +2189,6 @@ summary:focus-visible {
     margin-top: 1.25rem;
 }
 
-/* ========================================
-   Галерея и фильтры
-   ======================================== */
 
 .gallery-heading {
     font-size: clamp(1.5rem, 3vw, 2rem);
@@ -2269,7 +2250,6 @@ summary:focus-visible {
     min-width: 0;
 }
 
-/* Изображения схем НЕ обрезаются */
 
 .gallery-pattern-preview,
 .favorite-preview,
@@ -2330,9 +2310,7 @@ summary:focus-visible {
     grid-column: 1 / -1;
 }
 
-/* ========================================
-   Детальная страница
-   ======================================== */
+
 
 .pattern-detail-card,
 .comments-section {
@@ -2436,10 +2414,6 @@ summary:focus-visible {
     padding-bottom: 1.1rem;
 }
 
-/* ========================================
-   Статусы публичности
-   ======================================== */
-
 .visibility-badge {
     display: inline-flex;
     align-items: center;
@@ -2463,9 +2437,6 @@ summary:focus-visible {
     border: 1px solid #e6d8c6;
 }
 
-/* ========================================
-   Личный и публичный профили
-   ======================================== */
 
 .profile-card,
 .profile-section,
@@ -2874,4 +2845,55 @@ summary:focus-visible {
         transition: none;
     }
 
+}
+
+/* =========================================
+   БЛОК 8.2. МОДЕРАЦИЯ СХЕМ
+   ========================================= */
+
+.visibility-draft {
+    background: #ede9e3;
+    color: #665c50;
+}
+
+.visibility-pending {
+    background: #f7ebd2;
+    color: #805c24;
+}
+
+.visibility-rejected {
+    background: #f8e1de;
+    color: #a1433b;
+}
+
+.moderation-note {
+    padding: 12px 16px;
+    margin: 12px 0;
+    border-radius: 8px;
+    background: #f4f0e9;
+    color: #675b4b;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.moderation-note-pending {
+    background: #f7ebd2;
+    border: 1px solid #e8d5ae;
+    color: #805c24;
+}
+
+.moderation-note-rejected {
+    background: #f8e1de;
+    border: 1px solid #e9c2bd;
+    color: #a1433b;
+}
+
+.moderation-note p {
+    margin: 8px 0 0;
+}
+
+.my-pattern-card .moderation-note {
+    font-size: 0.85rem;
+    padding: 10px 12px;
 }

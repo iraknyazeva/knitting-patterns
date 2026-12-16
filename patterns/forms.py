@@ -8,9 +8,20 @@ class ProfileForm(forms.ModelForm):
     class Meta:
         model = Profile
         fields = ['bio', 'location', 'website', 'avatar']
+        labels = {
+            'is_public': 'Опубликовать после проверки',
+        }
+
+        help_texts = {
+            'is_public': (
+                'Схема появится в галерее '
+                'после одобрения администратором.'
+            ),
+        }
         widgets = {
             'bio': forms.Textarea(attrs={'rows': 4}),
         }
+        
         
 class RegisterForm(UserCreationForm):
 

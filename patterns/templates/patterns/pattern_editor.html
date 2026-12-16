@@ -22,6 +22,26 @@
         {{ pattern.grid_width }} × {{ pattern.grid_height }}
     </p>
 
+{% if pattern.is_public %}
+
+    <p class="moderation-note">
+
+        {% if pattern.is_published %}
+
+            После сохранения схема будет отправлена
+            на повторную модерацию.
+
+        {% else %}
+
+            После сохранения схема будет отправлена
+            на модерацию.
+
+        {% endif %}
+
+    </p>
+
+{% endif %}
+
     {% csrf_token %}
 
     <div class="editor-toolbar editor-tools"

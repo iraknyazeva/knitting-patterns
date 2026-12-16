@@ -10,15 +10,56 @@
 
         <h1>{{ pattern.title }}</h1>
 
-        {% if not pattern.is_public %}
+                {% if user.is_authenticated and user == pattern.author %}
 
-            <span class="visibility-badge visibility-private">
-                Приватная схема
-            </span>
+            {% include 'patterns/publication_status.html' %}
 
         {% endif %}
 
     </div>
+
+{% if user.is_authenticated and user == pattern.author %}
+
+    {% if pattern.is_public %}
+
+        {% if pattern.moderation_status == 'pending' %}
+
+            <div class="moderation-note moderation-note-pending">
+
+                Схема отправлена на модерацию.
+                После одобрения администратором она появится в галерее.
+
+            </div>
+
+        {% elif pattern.moderation_status == 'rejected' %}
+
+            <div class="moderation-note moderation-note-rejected">
+
+                <strong>Причина отклонения:</strong>
+
+                {{ pattern.moderation_reason }}
+
+                <p>
+                    Исправьте схему и сохраните её
+                    для повторной модерации.
+                </p>
+
+            </div>
+
+        {% elif pattern.moderation_status == 'draft' %}
+
+            <div class="moderation-note">
+
+                Сохраните схему в редакторе,
+                чтобы отправить её на модерацию.
+
+            </div>
+
+        {% endif %}
+
+    {% endif %}
+
+{% endif %}
 
     <p class="pattern-detail-meta">
 
@@ -82,7 +123,7 @@
             Просмотров: {{ pattern.views_count }}
         </span>
 
-        {% if not user.is_authenticated or not pattern.is_public %}
+        {% if not user.is_authenticated or not pattern.is_published %}
 
             <span>
                 Лайков: {{ pattern.likes_count }}
@@ -102,7 +143,7 @@
 
     {% endif %}
 
-    {% if pattern.is_public %}
+    {% if pattern.is_published %}
 
         {% if user.is_authenticated %}
 
@@ -242,7 +283,7 @@
                 Удалить
             </a>
 
-            {% if not pattern.is_public %}
+            {% if not pattern.is_published %}
 
                 {% include 'patterns/download_button.html' %}
 
@@ -253,7 +294,7 @@
 
 </div>
 
-{% if pattern.is_public %}
+{% if pattern.is_published %}
     {% include 'patterns/comments.html' %}
 {% endif %}
 
