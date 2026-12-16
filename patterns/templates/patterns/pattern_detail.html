@@ -11,7 +11,21 @@
     <p style="color: var(--text-muted); margin-bottom: 1rem;">
         {{ pattern.get_technique_display }} ·
         {{ pattern.get_product_type_display }} ·
-        Автор: {{ pattern.author.username }}
+        Автор:
+        {% if pattern.author.is_active %}
+
+            <a
+                href="{% url 'author_profile' pattern.author.pk %}"
+                class="author-link"
+            >
+                {{ pattern.author.username }}
+            </a>
+
+        {% else %}
+
+            {{ pattern.author.username }}
+
+        {% endif %}
     </p>
 
     {% if pattern.preview_image %}

@@ -196,17 +196,41 @@ class Rating(models.Model):
         return f'{self.user.username}: {self.score}/5 → {self.pattern.title}'
 
 class Follow(models.Model):
-    follower = models.ForeignKey(User, on_delete=models.CASCADE, related_name='following')
-    following = models.ForeignKey(User, on_delete=models.CASCADE, related_name='followers')
+
+    follower = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='following'
+    )
+
+    following = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='followers'
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         unique_together = ('follower', 'following')
+
         verbose_name = 'Подписка'
         verbose_name_plural = 'Подписки'
 
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(
+                    follower=models.F('following')
+                ),
+                name='follow_no_self'
+            ),
+        ]
+
     def __str__(self):
-        return f'{self.follower.username} подписан на {self.following.username}'
+        return (
+            f'{self.follower.username} подписан на '
+            f'{self.following.username}'
+        )
 
 class Profile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)

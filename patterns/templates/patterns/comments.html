@@ -72,7 +72,20 @@
 
                         <div class="comment-author">
 
-                            {{ comment.user.username }}
+                            {% if comment.user.is_active %}
+
+                                <a
+                                    href="{% url 'author_profile' comment.user.pk %}"
+                                    class="author-link"
+                                >
+                                    {{ comment.user.username }}
+                                </a>
+
+                            {% else %}
+
+                                {{ comment.user.username }}
+
+                            {% endif %}
 
                             {% if comment.user == pattern.author %}
                                 <span class="comment-author-badge">

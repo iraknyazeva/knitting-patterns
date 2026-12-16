@@ -2,7 +2,8 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Pattern, Like, Favorite, Comment
+from .models import Pattern, Like, Favorite, Comment, Follow
+from django.db import IntegrityError, transaction
 
 
 class PatternSocialTests(TestCase):
@@ -496,3 +497,264 @@ class CommentTests(TestCase):
             len(response.context['comments_page']),
             1
         )
+        
+class AuthorProfileTests(TestCase):
+
+    def setUp(self):
+
+        self.author = User.objects.create_user(
+            username='public_author',
+            email='private_author@example.com',
+            password='testpassword123'
+        )
+
+        self.reader = User.objects.create_user(
+            username='profile_reader',
+            password='testpassword123'
+        )
+
+        self.public_pattern = Pattern.objects.create(
+            title='Публичная схема автора',
+            author=self.author,
+            is_public=True,
+            likes_count=3
+        )
+
+        self.private_pattern = Pattern.objects.create(
+            title='Секретная схема автора',
+            author=self.author,
+            is_public=False,
+            likes_count=10
+        )
+
+        self.author_url = reverse(
+            'author_profile',
+            args=[self.author.pk]
+        )
+
+        self.follow_url = reverse(
+            'author_follow',
+            args=[self.author.pk]
+        )
+
+    def test_guest_can_view_public_profile(self):
+
+        response = self.client.get(self.author_url)
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertContains(
+            response,
+            self.author.username
+        )
+
+        self.assertContains(
+            response,
+            self.public_pattern.title
+        )
+
+        self.assertNotContains(
+            response,
+            self.private_pattern.title
+        )
+
+        self.assertNotContains(
+            response,
+            self.author.email
+        )
+
+    def test_public_statistics(self):
+
+        response = self.client.get(self.author_url)
+
+        self.assertEqual(
+            response.context['patterns_count'],
+            1
+        )
+
+        self.assertEqual(
+            response.context['total_likes'],
+            3
+        )
+
+    def test_follow_author(self):
+
+        self.client.force_login(self.reader)
+
+        response = self.client.post(
+            self.follow_url,
+            {'action': 'add'}
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.assertTrue(
+            Follow.objects.filter(
+                follower=self.reader,
+                following=self.author
+            ).exists()
+        )
+
+        response = self.client.get(self.author_url)
+
+        self.assertTrue(
+            response.context['is_following']
+        )
+
+        self.assertEqual(
+            response.context['followers_count'],
+            1
+        )
+
+    def test_duplicate_follow(self):
+
+        self.client.force_login(self.reader)
+
+        for _ in range(2):
+
+            self.client.post(
+                self.follow_url,
+                {'action': 'add'}
+            )
+
+        self.assertEqual(
+            Follow.objects.filter(
+                follower=self.reader,
+                following=self.author
+            ).count(),
+            1
+        )
+
+    def test_unfollow_from_profile(self):
+
+        Follow.objects.create(
+            follower=self.reader,
+            following=self.author
+        )
+
+        self.client.force_login(self.reader)
+
+        response = self.client.post(
+            self.follow_url,
+            {
+                'action': 'remove',
+                'source': 'profile'
+            }
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.assertEqual(
+            response.url,
+            reverse('profile') + '?section=following#following'
+        )
+
+        self.assertFalse(
+            Follow.objects.filter(
+                follower=self.reader,
+                following=self.author
+            ).exists()
+        )
+
+    def test_cannot_follow_self(self):
+
+        self.client.force_login(self.author)
+
+        response = self.client.post(
+            self.follow_url,
+            {'action': 'add'}
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+        self.assertFalse(Follow.objects.exists())
+
+    def test_database_prevents_self_follow(self):
+
+        with self.assertRaises(IntegrityError):
+
+            with transaction.atomic():
+
+                Follow.objects.create(
+                    follower=self.author,
+                    following=self.author
+                )
+
+    def test_follow_requires_login_and_post(self):
+
+        response = self.client.post(
+            self.follow_url,
+            {'action': 'add'}
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.client.force_login(self.reader)
+
+        response = self.client.get(self.follow_url)
+
+        self.assertEqual(response.status_code, 405)
+
+        self.assertFalse(Follow.objects.exists())
+
+    def test_follow_lists_are_private(self):
+
+        Follow.objects.create(
+            follower=self.reader,
+            following=self.author
+        )
+
+        response = self.client.get(self.author_url)
+
+        self.assertNotContains(
+            response,
+            self.reader.username
+        )
+
+        self.assertNotIn(
+            'my_followers',
+            response.context
+        )
+
+        self.client.force_login(self.reader)
+
+        response = self.client.get(
+            reverse('profile')
+        )
+
+        self.assertEqual(
+            response.context['my_following'].count(),
+            1
+        )
+
+        self.client.force_login(self.author)
+
+        response = self.client.get(
+            reverse('profile')
+        )
+
+        self.assertEqual(
+            response.context['my_followers'].count(),
+            1
+        )
+
+    def test_inactive_author(self):
+
+        User.objects.filter(
+            pk=self.author.pk
+        ).update(
+            is_active=False
+        )
+
+        response = self.client.get(self.author_url)
+
+        self.assertEqual(response.status_code, 404)
+
+        self.client.force_login(self.reader)
+
+        response = self.client.post(
+            self.follow_url,
+            {'action': 'add'}
+        )
+
+        self.assertEqual(response.status_code, 404)

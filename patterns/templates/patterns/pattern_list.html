@@ -59,7 +59,26 @@
                 <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0.5rem 0;">
                     {{ pattern.get_technique_display }} · {{ pattern.get_product_type_display }}
                 </p>
-                <p style="font-size: 0.9rem;">Автор: {{ pattern.author.username }}</p>
+                <p style="font-size: 0.9rem;">
+
+                    Автор:
+
+                    {% if pattern.author.is_active %}
+
+                        <a
+                            href="{% url 'author_profile' pattern.author.pk %}"
+                            class="author-link"
+                        >
+                            {{ pattern.author.username }}
+                        </a>
+
+                    {% else %}
+
+                        {{ pattern.author.username }}
+
+                    {% endif %}
+
+                </p>
                 <p style="font-size: 0.9rem; color: var(--text-muted);">♥ {{ pattern.likes_count }}</p>
             </div>
         {% empty %}

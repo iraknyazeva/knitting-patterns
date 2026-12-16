@@ -35,8 +35,9 @@ from uuid import uuid4
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from .models import Like, Favorite, Comment
+from .models import Like, Favorite, Comment, Follow
 from django.views.decorators.http import require_POST
+from django.contrib.auth.models import User
 
 from .forms import CommentForm
 from django.utils import timezone
@@ -430,6 +431,28 @@ def profile(request):
         '-favorites__created_at',
         '-pk'
     )
+    
+    my_following = Follow.objects.filter(
+        follower=request.user,
+        following__is_active=True
+    ).select_related(
+        'following',
+        'following__profile'
+    ).order_by(
+        '-created_at',
+        '-pk'
+    )
+
+    my_followers = Follow.objects.filter(
+        following=request.user,
+        follower__is_active=True
+    ).select_related(
+        'follower',
+        'follower__profile'
+    ).order_by(
+        '-created_at',
+        '-pk'
+    )
 
     total_likes = my_patterns.aggregate(
         total=Sum('likes_count')
@@ -446,8 +469,11 @@ def profile(request):
         'favorite_patterns': favorite_patterns,
         'total_likes': total_likes,
         'total_views': total_views,
+        'my_following': my_following,
+        'my_followers': my_followers,
+        'following_open': request.GET.get('section') == 'following',
     }
-
+        
     return render(
         request,
         'patterns/profile.html',
@@ -814,4 +840,121 @@ def comment_delete(request, comment_id):
         request,
         'patterns/comment_manage.html',
         context
+    )
+    
+@require_http_methods(['GET', 'HEAD'])
+def author_profile(request, author_id):
+
+    author = get_object_or_404(
+        User,
+        pk=author_id,
+        is_active=True
+    )
+
+    public_profile = Profile.objects.filter(
+        user=author
+    ).first()
+
+    public_patterns = Pattern.objects.filter(
+        author=author,
+        is_public=True
+    ).order_by(
+        '-created_at',
+        '-pk'
+    )
+
+    total_likes = public_patterns.aggregate(
+        total=Sum('likes_count')
+    )['total'] or 0
+
+    followers_count = Follow.objects.filter(
+        following=author,
+        follower__is_active=True
+    ).count()
+
+    following_count = Follow.objects.filter(
+        follower=author,
+        following__is_active=True
+    ).count()
+
+    is_following = False
+
+    if request.user.is_authenticated:
+
+        is_following = Follow.objects.filter(
+            follower=request.user,
+            following=author
+        ).exists()
+
+    paginator = Paginator(public_patterns, 12)
+
+    page_obj = paginator.get_page(
+        request.GET.get('page')
+    )
+
+    context = {
+        'author': author,
+        'public_profile': public_profile,
+        'page_obj': page_obj,
+        'patterns_count': paginator.count,
+        'followers_count': followers_count,
+        'following_count': following_count,
+        'total_likes': total_likes,
+        'is_following': is_following,
+    }
+
+    return render(
+        request,
+        'patterns/author_profile.html',
+        context
+    )
+    
+@login_required
+@require_POST
+def author_follow(request, author_id):
+
+    author = get_object_or_404(
+        User,
+        pk=author_id,
+        is_active=True
+    )
+
+    if request.user.pk == author.pk:
+
+        return HttpResponseBadRequest(
+            'Нельзя подписаться на самого себя.'
+        )
+
+    action = request.POST.get('action')
+
+    if action not in ('add', 'remove'):
+
+        return HttpResponseBadRequest(
+            'Некорректное действие.'
+        )
+
+    if action == 'add':
+
+        Follow.objects.get_or_create(
+            follower=request.user,
+            following=author
+        )
+
+    else:
+
+        Follow.objects.filter(
+            follower=request.user,
+            following=author
+        ).delete()
+
+    if request.POST.get('source') == 'profile':
+
+        return redirect(
+            reverse('profile') +
+            '?section=following#following'
+        )
+
+    return redirect(
+        'author_profile',
+        author_id=author.pk
     )

@@ -17,6 +17,16 @@
             <div style="flex: 1;">
                 <h1 style="margin-bottom: 0.3rem;">{{ user.username }}</h1>
                 <p style="color: var(--text-muted); margin-bottom: 1rem;">{{ user.email }}</p>
+                <p class="public-profile-link">
+
+                    <a
+                        href="{% url 'author_profile' user.pk %}"
+                        class="author-link"
+                    >
+                        Посмотреть публичный профиль
+                    </a>
+
+                </p>
                 <p style="color: var(--text-muted); margin-bottom: 1rem;">
                     ♥ {{ total_likes }} лайков · 👁 {{ total_views }} просмотров
                 </p>
@@ -36,11 +46,27 @@
                 
 
                 <details style="margin-top: 1.5rem;">
-                    <summary class="btn" style="display: inline-block; cursor: pointer;">Редактировать профиль</summary>
-                    <form method="post" enctype="multipart/form-data" style="margin-top: 1.5rem;">
+                    <summary class="btn"
+                            style="display: inline-block; cursor: pointer;">
+                        Редактировать профиль
+                    </summary>
+
+                    <form method="post"
+                        enctype="multipart/form-data"
+                        style="margin-top: 1.5rem;">
+
                         {% csrf_token %}
+
+                        <p class="profile-visibility-hint">
+                            Аватар, информация о себе, город и ссылка на сайт
+                            отображаются в публичном профиле.
+                            Электронная почта остаётся приватной.
+                        </p>
+
                         {{ form.as_p }}
+
                         <button type="submit" class="btn">Сохранить</button>
+
                     </form>
                 </details>
             </div>
@@ -140,7 +166,24 @@
                         </p>
 
                         <p class="favorite-meta">
-                            Автор: {{ pattern.author.username }}
+
+                            Автор:
+
+                            {% if pattern.author.is_active %}
+
+                                <a
+                                    href="{% url 'author_profile' pattern.author.pk %}"
+                                    class="author-link"
+                                >
+                                    {{ pattern.author.username }}
+                                </a>
+
+                            {% else %}
+
+                                {{ pattern.author.username }}
+
+                            {% endif %}
+
                         </p>
 
                         <p class="favorite-meta">
@@ -189,6 +232,164 @@
                             Перейти в галерею
                         </a>
 
+                    </div>
+
+                {% endfor %}
+
+            </div>
+
+        </details>
+
+    </div>
+
+    <!-- Подписки -->
+
+    <div class="card social-profile-section" id="following">
+
+        <details {% if following_open %}open{% endif %}>
+
+            <summary class="favorites-summary">
+
+                <strong>
+                    Подписки ({{ my_following|length }})
+                </strong>
+
+                <span>▼</span>
+
+            </summary>
+
+            <div class="social-users-list">
+
+                {% for subscription in my_following %}
+
+                    <div class="social-user-item">
+
+                        <a
+                            href="{% url 'author_profile' subscription.following.pk %}"
+                            class="social-user-link"
+                        >
+
+                            {% if subscription.following.profile.avatar %}
+
+                                <img
+                                    src="{{ subscription.following.profile.avatar.url }}"
+                                    alt=""
+                                    class="social-avatar"
+                                >
+
+                            {% else %}
+
+                                <div class="social-avatar social-avatar-placeholder">
+                                    {{ subscription.following.username|first|upper }}
+                                </div>
+
+                            {% endif %}
+
+                            <span>
+                                {{ subscription.following.username }}
+                            </span>
+
+                        </a>
+
+                        <form
+                            method="post"
+                            action="{% url 'author_follow' subscription.following.pk %}"
+                        >
+
+                            {% csrf_token %}
+
+                            <input
+                                type="hidden"
+                                name="action"
+                                value="remove"
+                            >
+
+                            <input
+                                type="hidden"
+                                name="source"
+                                value="profile"
+                            >
+
+                            <button
+                                type="submit"
+                                class="unfollow-button"
+                            >
+                                Отписаться
+                            </button>
+
+                        </form>
+
+                    </div>
+
+                {% empty %}
+
+                    <div class="favorites-empty">
+                        У вас пока нет подписок.
+                    </div>
+
+                {% endfor %}
+
+            </div>
+
+        </details>
+
+    </div>
+
+<!-- Подписчики -->
+
+    <div class="card social-profile-section" id="followers">
+
+        <details>
+
+            <summary class="favorites-summary">
+
+                <strong>
+                    Подписчики ({{ my_followers|length }})
+                </strong>
+
+                <span>▼</span>
+
+            </summary>
+
+            <div class="social-users-list">
+
+                {% for subscription in my_followers %}
+
+                    <div class="social-user-item">
+
+                        <a
+                            href="{% url 'author_profile' subscription.follower.pk %}"
+                            class="social-user-link"
+                        >
+
+                            {% if subscription.follower.profile.avatar %}
+
+                                <img
+                                    src="{{ subscription.follower.profile.avatar.url }}"
+                                    alt=""
+                                    class="social-avatar"
+                                >
+
+                            {% else %}
+
+                                <div class="social-avatar social-avatar-placeholder">
+                                    {{ subscription.follower.username|first|upper }}
+                                </div>
+
+                            {% endif %}
+
+                            <span>
+                                {{ subscription.follower.username }}
+                            </span>
+
+                        </a>
+
+                    </div>
+
+                {% empty %}
+
+                    <div class="favorites-empty">
+                        У вас пока нет подписчиков.
                     </div>
 
                 {% endfor %}

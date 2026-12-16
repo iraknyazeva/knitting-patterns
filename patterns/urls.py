@@ -29,6 +29,8 @@ urlpatterns = [
     path('patterns/<int:pk>/comments/create/', views.comment_create, name='comment_create'),
 
     path('comments/<int:comment_id>/edit/', views.comment_edit, name='comment_edit'),
-
     path('comments/<int:comment_id>/delete/', views.comment_delete, name='comment_delete'),
+    
+    path('authors/<int:author_id>/', views.author_profile, name='author_profile'),
+    path('authors/<int:author_id>/follow/', views.author_follow, name='author_follow'),
 ]

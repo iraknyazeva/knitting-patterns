@@ -1007,3 +1007,358 @@ header nav .logout-button:hover {
     }
 
 }
+
+/* ========================================
+   Публичный профиль автора
+   ======================================== */
+
+.author-profile-card,
+.author-patterns-section {
+    max-width: 1000px;
+    margin: 1.5rem auto;
+}
+
+.author-profile-header {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 1.8rem;
+}
+
+.author-avatar {
+    width: 120px;
+    height: 120px;
+
+    flex-shrink: 0;
+
+    object-fit: cover;
+    border-radius: 50%;
+    border: 3px solid var(--border);
+}
+
+.author-avatar-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: #e6dfd6;
+    color: var(--primary);
+
+    font-size: 2.2rem;
+    font-weight: 600;
+}
+
+.author-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.author-info h1 {
+    margin-bottom: 0.7rem;
+    overflow-wrap: anywhere;
+}
+
+.author-bio {
+    margin-bottom: 0.7rem;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.author-location,
+.author-website {
+    margin-top: 0.4rem;
+
+    color: var(--text-muted);
+    font-size: 0.9rem;
+
+    overflow-wrap: anywhere;
+}
+
+.author-website a {
+    color: var(--primary);
+}
+
+/* Кнопка подписки */
+
+.author-profile-actions {
+    margin-top: 1.2rem;
+}
+
+.author-profile-actions form {
+    margin: 0;
+}
+
+.follow-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-height: 44px;
+    padding: 0.6rem 1.3rem;
+
+    background: var(--primary);
+    color: #ffffff;
+
+    border: 1px solid var(--primary);
+    border-radius: 8px;
+
+    font: inherit;
+    font-weight: 500;
+    font-size: 0.95rem;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s,
+        border-color 0.2s,
+        color 0.2s;
+}
+
+.follow-button:hover {
+    background: var(--primary-hover);
+}
+
+.follow-button.is-following {
+    background: #eef2e8;
+    color: #44543a;
+
+    border-color: var(--accent);
+}
+
+.follow-button.is-following:hover {
+    background: #e3ead9;
+}
+
+/* Статистика автора */
+
+.author-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+    gap: 1rem;
+
+    padding-top: 1.5rem;
+    margin-top: 1.5rem;
+
+    border-top: 1px solid var(--border);
+}
+
+.author-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    gap: 0.3rem;
+
+    text-align: center;
+}
+
+.author-stat strong {
+    color: var(--primary);
+    font-size: 1.6rem;
+    font-weight: 600;
+}
+
+.author-stat span {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+}
+
+/* Галерея схем автора */
+
+.author-patterns-section h2 {
+    margin-bottom: 1.5rem;
+}
+
+.author-patterns-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(auto-fill, minmax(min(230px, 100%), 1fr));
+
+    gap: 1.2rem;
+}
+
+.author-patterns-empty {
+    grid-column: 1 / -1;
+
+    padding: 1.5rem;
+
+    background: #faf8f5;
+    color: var(--text-muted);
+
+    border-radius: 8px;
+
+    text-align: center;
+}
+
+.author-patterns-empty .btn {
+    margin-top: 1rem;
+}
+
+.author-pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+
+    gap: 1rem;
+    margin-top: 1.5rem;
+
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+/* Ссылки на профили авторов */
+
+.author-link {
+    color: var(--primary);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.author-link:hover {
+    color: var(--primary-hover);
+    text-decoration: underline;
+}
+
+.public-profile-link {
+    margin-bottom: 1rem;
+    font-size: 0.9rem;
+}
+
+.profile-visibility-hint {
+    margin-bottom: 1rem;
+    padding: 0.65rem 0.8rem;
+
+    background: #faf8f5;
+    color: var(--text-muted);
+
+    border-radius: 6px;
+    font-size: 0.8rem;
+}
+
+/* ========================================
+   Подписки в личном профиле
+   ======================================== */
+
+.social-profile-section {
+    max-width: 800px;
+    margin: 1rem auto;
+
+    scroll-margin-top: 1rem;
+}
+
+.social-users-list {
+    display: flex;
+    flex-direction: column;
+
+    margin-top: 1rem;
+}
+
+.social-user-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    flex-wrap: wrap;
+    gap: 0.7rem;
+
+    padding: 0.9rem 0;
+
+    border-top: 1px solid var(--border);
+}
+
+.social-user-link {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+
+    min-width: 0;
+
+    color: var(--text);
+    text-decoration: none;
+    font-weight: 500;
+
+    overflow-wrap: anywhere;
+}
+
+.social-user-link:hover {
+    color: var(--primary);
+}
+
+.social-avatar {
+    width: 42px;
+    height: 42px;
+
+    flex-shrink: 0;
+
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.social-avatar-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: #e6dfd6;
+    color: var(--primary);
+
+    font-weight: 600;
+}
+
+.unfollow-button {
+    padding: 0.45rem 0.8rem;
+
+    border: 1px solid var(--border);
+    border-radius: 6px;
+
+    background: #faf8f5;
+    color: #a9655d;
+
+    font: inherit;
+    font-size: 0.85rem;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s,
+        border-color 0.2s;
+}
+
+.unfollow-button:hover {
+    background: #f5e5e2;
+    border-color: #c17c74;
+}
+
+.follow-button:focus-visible,
+.unfollow-button:focus-visible,
+.author-link:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+}
+
+/* Адаптивность */
+
+@media (max-width: 600px) {
+
+    .author-profile-header {
+        gap: 1rem;
+    }
+
+    .author-avatar {
+        width: 80px;
+        height: 80px;
+    }
+
+    .author-info {
+        flex-basis: 100%;
+    }
+
+    .author-stats {
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+    }
+
+}
