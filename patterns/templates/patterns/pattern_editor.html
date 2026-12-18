@@ -1,0 +1,221 @@
+
+{% extends 'patterns/base.html' %}
+{% load static %}
+
+{% block title %}Редактор — {{ pattern.title }}{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet"
+      href="{% static 'patterns/css/editor.css' %}?v=2">
+
+<div class="card" id="pattern-editor"
+     data-width="{{ pattern.grid_width }}"
+     data-height="{{ pattern.grid_height }}"
+     data-detail-url="{% url 'pattern_detail' pattern.pk %}">
+
+    <h1>{{ pattern.title }}</h1>
+
+    <p class="editor-info">
+        {{ pattern.get_technique_display }} ·
+        {{ pattern.get_product_type_display }} ·
+        {{ pattern.grid_width }} × {{ pattern.grid_height }}
+    </p>
+
+{% if pattern.is_public %}
+
+    <p class="moderation-note">
+
+        {% if pattern.is_published %}
+
+            После сохранения схема будет отправлена
+            на повторную модерацию.
+
+        {% else %}
+
+            После сохранения схема будет отправлена
+            на модерацию.
+
+        {% endif %}
+
+    </p>
+
+{% endif %}
+
+    {% csrf_token %}
+
+    <div class="editor-toolbar editor-tools"
+        role="group"
+        aria-label="Инструменты рисования">
+
+        <button type="button" class="editor-btn active"
+                data-tool="brush">Кисть</button>
+
+        <button type="button" class="editor-btn"
+                data-tool="eraser">Ластик</button>
+
+        <button type="button" class="editor-btn"
+                data-tool="select">Выделение</button>
+
+        <button type="button" class="editor-btn"
+                id="fill-selection">Заливка</button>
+
+        <button type="button" class="editor-btn"
+                id="undo-btn" disabled>↶ Отменить</button>
+
+        <button type="button" class="editor-btn"
+                id="redo-btn" disabled>↷ Повторить</button>
+
+    </div>
+
+    <div class="editor-toolbar editor-transform"
+        role="group"
+        aria-label="Работа с выделением">
+
+        <button type="button" class="editor-btn"
+                id="mirror-horizontal">Отразить ↔</button>
+
+        <button type="button" class="editor-btn"
+                id="mirror-vertical">Отразить ↕</button>
+
+        <button type="button" class="editor-btn"
+                id="clear-selection">Снять выделение</button>
+
+        <button type="button" class="editor-btn"
+                id="erase-selection">Очистить выделенное</button>
+
+        <button type="button" class="editor-btn danger"
+                id="clear-all">Очистить всё</button>
+
+    </div>
+
+    <h3>Палитра символов</h3>
+
+    <div id="palette" class="editor-palette">
+
+        {% for symbol in symbols %}
+
+            <button type="button"
+                    class="symbol-btn"
+                    data-code="{{ symbol.code }}"
+                    title="{{ symbol.name }}"
+                    aria-label="{{ symbol.name }}">
+
+                {% if symbol.icon %}
+                    <img src="{{ symbol.icon.url }}"
+                         alt="{{ symbol.name }}">
+                {% else %}
+                    {{ symbol.code }}
+                {% endif %}
+
+            </button>
+
+        {% empty %}
+
+            <p>Для этой техники пока нет символов.</p>
+
+        {% endfor %}
+
+    </div>
+
+    <p id="selected-symbol" class="editor-info">
+        Выберите символ
+    </p>
+
+    <div class="editor-toolbar editor-zoom"
+        role="group"
+        aria-label="Масштаб">
+
+        <button type="button" class="editor-btn"
+                id="zoom-out">−</button>
+
+        <span id="zoom-level">100%</span>
+
+        <button type="button" class="editor-btn"
+                id="zoom-in">+</button>
+
+        <button type="button" class="editor-btn"
+                id="zoom-reset">100%</button>
+
+    </div>
+
+    <div id="canvas-container">
+        <div id="grid-space">
+            <canvas id="grid-canvas"></canvas>
+        </div>
+    </div>
+
+    <div class="editor-status">
+        <span id="cell-info">Ячейка: —</span>
+        <span id="selection-info">Нет выделения</span>
+        <span id="save-status">Нет изменений</span>
+    </div>
+
+    <div class="editor-toolbar editor-actions"
+        role="group"
+        aria-label="Управление схемой">
+
+        <button type="button" class="btn"
+                id="save-btn">Сохранить схему</button>
+
+        <button type="button" class="btn btn-secondary"
+                id="preview-btn">Предпросмотр</button>
+
+        <a href="{% url 'pattern_detail' pattern.pk %}"
+           class="btn btn-secondary">Назад</a>
+
+    </div>
+
+    <p id="editor-message" role="status"></p>
+
+    <details class="symbol-reference">
+
+        <summary>Условные обозначения</summary>
+
+        <div class="symbol-reference-grid">
+
+            {% for symbol in symbols %}
+
+                <div class="symbol-reference-item">
+
+                    {% if symbol.icon %}
+                        <img src="{{ symbol.icon.url }}"
+                             alt="{{ symbol.name }}">
+                    {% else %}
+                        <span>{{ symbol.code }}</span>
+                    {% endif %}
+
+                    <span>{{ symbol.name }}</span>
+
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+    </details>
+
+</div>
+
+<dialog id="preview-dialog">
+
+    <div class="editor-toolbar">
+        <h3>Предпросмотр схемы</h3>
+
+        <button type="button" class="editor-btn"
+                id="close-preview">Закрыть</button>
+    </div>
+
+    <canvas id="preview-canvas"></canvas>
+
+</dialog>
+
+{{ grid_data|json_script:"grid-data" }}
+
+{% endblock %}
+
+{% block extra_js %}
+
+<script src="{% static 'patterns/js/editor.js' %}?v=1"></script>
+
+{% endblock %}

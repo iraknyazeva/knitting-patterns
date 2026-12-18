@@ -1,0 +1,43 @@
+{% extends 'patterns/base.html' %}
+
+{% block title %}Регистрация{% endblock %}
+
+{% block content %}
+
+<div class="card account-card">
+
+    <h1>Регистрация</h1>
+
+    <form
+        method="post"
+        action="{% url 'register' %}"
+        class="account-form"
+        novalidate
+    >
+
+        {% csrf_token %}
+
+        {% include 'patterns/accounts/form_fields.html' %}
+
+        <button
+            type="submit"
+            class="btn account-submit"
+        >
+            Зарегистрироваться
+        </button>
+
+    </form>
+
+    <p class="account-bottom-text">
+
+        Уже есть аккаунт?
+
+        <a href="{% url 'login' %}">
+            Войти
+        </a>
+
+    </p>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,87 @@
+{% extends 'patterns/base.html' %}
+
+{% block title %}
+
+    {% if mode == 'edit' %}
+        Редактирование комментария
+    {% else %}
+        Удаление комментария
+    {% endif %}
+
+{% endblock %}
+
+{% block content %}
+
+<div class="card comment-manage-card">
+
+    {% if mode == 'edit' %}
+
+        <h1>Редактирование комментария</h1>
+
+        <p class="comment-manage-description">
+            Схема: {{ pattern.title }}
+        </p>
+
+        <form method="post" class="comment-form">
+
+            {% csrf_token %}
+
+            {{ form.text }}
+
+            {{ form.text.errors }}
+
+            <div class="comment-manage-actions">
+
+                <button type="submit" class="btn">
+                    Сохранить изменения
+                </button>
+
+                <a
+                    href="{% url 'pattern_detail' pattern.pk %}#comments"
+                    class="btn btn-secondary"
+                >
+                    Отмена
+                </a>
+
+            </div>
+
+        </form>
+
+    {% else %}
+
+        <h1>Удалить комментарий?</h1>
+
+        <p class="comment-manage-description">
+            Вы действительно хотите удалить этот комментарий?
+        </p>
+
+        <div class="comment-delete-preview">
+            {{ comment.text|linebreaksbr }}
+        </div>
+
+        <form method="post">
+
+            {% csrf_token %}
+
+            <div class="comment-manage-actions">
+
+                <button type="submit" class="btn btn-danger">
+                    Удалить
+                </button>
+
+                <a
+                    href="{% url 'pattern_detail' pattern.pk %}#comments"
+                    class="btn btn-secondary"
+                >
+                    Отмена
+                </a>
+
+            </div>
+
+        </form>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

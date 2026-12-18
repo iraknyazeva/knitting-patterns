@@ -1,0 +1,266 @@
+{% extends 'patterns/base.html' %}
+
+{% block title %}{{ author.username }} — Профиль автора{% endblock %}
+
+{% block content %}
+
+<div class="card author-profile-card">
+
+    <div class="author-profile-header">
+
+        {% if public_profile.avatar %}
+
+            <img
+                src="{{ public_profile.avatar.url }}"
+                alt="Аватар {{ author.username }}"
+                class="author-avatar"
+            >
+
+        {% else %}
+
+            <div class="author-avatar author-avatar-placeholder">
+                {{ author.username|first|upper }}
+            </div>
+
+        {% endif %}
+
+        <div class="author-info">
+
+            <h1>{{ author.username }}</h1>
+
+            {% if public_profile.bio %}
+
+                <div class="author-bio">
+                    {{ public_profile.bio|linebreaks }}
+                </div>
+
+            {% endif %}
+
+            {% if public_profile.location %}
+
+                <p class="author-location">
+                    📍 {{ public_profile.location }}
+                </p>
+
+            {% endif %}
+
+            {% if public_profile.website %}
+
+                <p class="author-website">
+
+                    <a
+                        href="{{ public_profile.website }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        {{ public_profile.website }}
+                    </a>
+
+                </p>
+
+            {% endif %}
+
+            <div class="author-profile-actions">
+
+                {% if user.is_authenticated %}
+
+                    {% if user == author %}
+
+                        <a
+                            href="{% url 'profile' %}"
+                            class="btn"
+                        >
+                            Личный профиль
+                        </a>
+
+                    {% else %}
+
+                        <form
+                            method="post"
+                            action="{% url 'author_follow' author.pk %}"
+                        >
+
+                            {% csrf_token %}
+
+                            <input
+                                type="hidden"
+                                name="action"
+                                value="{% if is_following %}remove{% else %}add{% endif %}"
+                            >
+
+                            <button
+                                type="submit"
+                                class="follow-button {% if is_following %}is-following{% endif %}"
+                                aria-pressed="{{ is_following|yesno:'true,false' }}"
+                            >
+
+                                {% if is_following %}
+                                    ✓ Вы подписаны
+                                {% else %}
+                                    Подписаться
+                                {% endif %}
+
+                            </button>
+
+                        </form>
+
+                    {% endif %}
+
+                {% else %}
+
+                    <a
+                        href="{% url 'login' %}?next={% url 'author_profile' author.pk %}"
+                        class="btn"
+                    >
+                        Войти, чтобы подписаться
+                    </a>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="author-stats">
+
+        <div class="author-stat">
+            <strong>{{ patterns_count }}</strong>
+            <span>Схемы</span>
+        </div>
+
+        <div class="author-stat">
+            <strong>{{ followers_count }}</strong>
+            <span>Подписчики</span>
+        </div>
+
+        <div class="author-stat">
+            <strong>{{ following_count }}</strong>
+            <span>Подписки</span>
+        </div>
+
+        <div class="author-stat">
+            <strong>{{ total_likes }}</strong>
+            <span>Лайки</span>
+        </div>
+
+    </div>
+
+</div>
+
+<section class="card author-patterns-section">
+
+    <h2>Схемы автора</h2>
+
+    <div class="author-patterns-grid">
+
+        {% for pattern in page_obj %}
+
+            <article class="card favorite-card">
+
+                <a href="{% url 'pattern_detail' pattern.pk %}">
+
+                    {% if pattern.preview_image %}
+
+                        <img
+                            src="{% url 'pattern_preview' pattern.pk %}"
+                            alt="{{ pattern.title }}"
+                            class="favorite-preview"
+                            loading="lazy"
+                        >
+
+                    {% else %}
+
+                        <div class="favorite-placeholder">
+                            Нет превью
+                        </div>
+
+                    {% endif %}
+
+                </a>
+
+                <h3>
+
+                    <a href="{% url 'pattern_detail' pattern.pk %}">
+                        {{ pattern.title }}
+                    </a>
+
+                </h3>
+
+                <p class="favorite-meta">
+                    {{ pattern.get_technique_display }} ·
+                    {{ pattern.get_product_type_display }}
+                </p>
+
+                <p class="favorite-meta">
+                    ♥ {{ pattern.likes_count }}
+                </p>
+
+            </article>
+
+        {% empty %}
+
+            <div class="author-patterns-empty">
+
+                {% if user == author %}
+
+                    <p>У вас пока нет публичных схем.</p>
+
+                    <a
+                        href="{% url 'pattern_create' %}"
+                        class="btn"
+                    >
+                        Создать схему
+                    </a>
+
+                {% else %}
+
+                    <p>Автор пока не опубликовал ни одной схемы.</p>
+
+                {% endif %}
+
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+    {% if page_obj.has_other_pages %}
+
+        <div class="author-pagination">
+
+            {% if page_obj.has_previous %}
+
+                <a
+                    href="?page={{ page_obj.previous_page_number }}"
+                    class="btn btn-secondary"
+                >
+                    Назад
+                </a>
+
+            {% endif %}
+
+            <span>
+                Страница {{ page_obj.number }}
+                из {{ page_obj.paginator.num_pages }}
+            </span>
+
+            {% if page_obj.has_next %}
+
+                <a
+                    href="?page={{ page_obj.next_page_number }}"
+                    class="btn btn-secondary"
+                >
+                    Вперёд
+                </a>
+
+            {% endif %}
+
+        </div>
+
+    {% endif %}
+
+</section>
+
+{% endblock %}

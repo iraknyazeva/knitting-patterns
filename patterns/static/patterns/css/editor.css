@@ -1,0 +1,444 @@
+
+#pattern-editor {
+    min-width: 0;
+}
+
+.editor-info {
+    color: var(--text-muted, #7a736c);
+    margin: 0.5rem 0;
+}
+
+.editor-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 1rem 0;
+}
+
+.editor-btn,
+.symbol-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem 0.8rem;
+    min-height: 36px;
+    background: #f0ebe5;
+    color: #3e3a36;
+    border: 1px solid #e0dad3;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.editor-btn:hover,
+.symbol-btn:hover {
+    background: #e6dfd6;
+}
+
+.editor-btn.active,
+.symbol-btn.active {
+    background: #a3b18a;
+    border-color: #8a9a72;
+}
+
+.editor-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.editor-btn.danger {
+    color: #a9655d;
+}
+
+.editor-palette {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.75rem 0;
+}
+
+.symbol-btn {
+    background: #fff;
+    min-width: 42px;
+    min-height: 42px;
+    padding: 5px;
+}
+
+.symbol-btn img {
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+    pointer-events: none;
+}
+
+#canvas-container {
+    position: relative;
+    width: 100%;
+    height: 60vh;
+    min-height: 250px;
+    overflow: auto;
+    border: 1px solid #e0dad3;
+    border-radius: 6px;
+    background: #f5f5f5;
+    overscroll-behavior: contain;
+}
+
+#grid-space {
+    position: relative;
+}
+
+#grid-canvas {
+    position: sticky;
+    top: 0;
+    left: 0;
+    display: block;
+    cursor: crosshair;
+    touch-action: none;
+}
+
+.editor-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 0.6rem 0;
+    font-size: 0.85rem;
+    color: #7a736c;
+}
+
+#save-status.unsaved {
+    color: #a9655d;
+}
+
+#editor-message {
+    color: #a9655d;
+    font-size: 0.9rem;
+}
+
+.symbol-reference {
+    margin-top: 1.5rem;
+    border-top: 1px solid #e0dad3;
+    padding-top: 1rem;
+}
+
+.symbol-reference summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.symbol-reference-grid {
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
+.symbol-reference-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem;
+    border: 1px solid #e0dad3;
+    border-radius: 6px;
+}
+
+.symbol-reference-item img {
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+}
+
+#preview-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: max-content;
+    max-width: 90vw;
+    max-height: 90vh;
+    overflow: auto;
+    padding: 1.5rem;
+    background: #fff;
+    border: 1px solid #e0dad3;
+    border-radius: 10px;
+}
+
+#preview-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.45);
+}
+
+#preview-canvas {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+/* ========================================
+   ВИЗУАЛЬНАЯ ДОРАБОТКА РЕДАКТОРА
+   ======================================== */
+
+#pattern-editor {
+    padding: clamp(1rem, 3vw, 1.8rem);
+}
+
+#pattern-editor h1 {
+    margin-bottom: 0.5rem;
+}
+
+#pattern-editor h3 {
+    margin-top: 1.25rem;
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+
+.editor-tools,
+.editor-transform,
+.editor-zoom {
+    padding: 0.75rem;
+
+    background: #faf8f5;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+
+    gap: 0.5rem;
+}
+
+#pattern-editor .editor-btn {
+    min-height: 42px;
+
+    padding: 0.5rem 0.8rem;
+
+    background: #ffffff;
+    border: 1px solid #ded5cb;
+    border-radius: 7px;
+
+    font-size: 0.86rem;
+
+    transition:
+        background 0.2s,
+        border-color 0.2s;
+}
+
+#pattern-editor .editor-btn:not(:disabled):hover {
+    background: #eee8df;
+    border-color: #bfb09e;
+}
+
+#pattern-editor .editor-btn.active,
+#pattern-editor .editor-btn.active:hover {
+    background: #e4ecda;
+    border-color: #8a9a72;
+
+    color: #35482a;
+    font-weight: 600;
+}
+
+#pattern-editor .editor-btn.danger {
+    background: #fff7f5;
+    color: #a44c43;
+    border-color: #ead2cd;
+}
+
+#pattern-editor .editor-btn.danger:hover {
+    background: #f5e5e2;
+}
+
+/* Палитра */
+
+.editor-palette {
+    padding: 0.85rem;
+
+    background: #faf8f5;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+
+    gap: 0.5rem;
+}
+
+#pattern-editor .symbol-btn {
+    width: 50px;
+    min-width: 50px;
+    min-height: 50px;
+
+    padding: 6px;
+
+    border: 1px solid var(--border);
+    border-radius: 8px;
+
+    background: #ffffff;
+}
+
+#pattern-editor .symbol-btn:hover {
+    background: #f0ebe5;
+    border-color: #c4b8a8;
+}
+
+#pattern-editor .symbol-btn.active {
+    background: #e8efdf;
+    border: 2px solid #8a9a72;
+
+    box-shadow: 0 0 0 2px
+        rgba(138, 154, 114, 0.14);
+}
+
+#selected-symbol {
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: #596b48;
+}
+
+/* Масштаб */
+
+.editor-zoom {
+    justify-content: flex-start;
+}
+
+#zoom-level {
+    min-width: 60px;
+
+    color: var(--text);
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-align: center;
+
+    font-variant-numeric: tabular-nums;
+}
+
+/* Рабочая область */
+
+#canvas-container {
+    border-color: #d8cfc4;
+    border-radius: 10px;
+    background: #f3f1ed;
+}
+
+/* Нижняя панель состояния */
+
+.editor-status {
+    padding: 0.85rem;
+
+    background: #faf8f5;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+
+    margin: 0.75rem 0;
+    gap: 0.5rem 1rem;
+}
+
+#save-status {
+    color: #596b48;
+}
+
+#save-status.unsaved {
+    color: #a9655d;
+}
+
+/* Основные действия */
+
+.editor-actions {
+    padding: 0.65rem 0;
+    gap: 0.65rem;
+}
+
+.editor-actions .btn {
+    min-height: 46px;
+}
+
+#save-btn {
+    font-weight: 600;
+}
+
+/* Условные обозначения */
+
+.symbol-reference {
+    padding-top: 1.2rem;
+    border-color: var(--border);
+}
+
+.symbol-reference-grid {
+    grid-template-columns:
+        repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+}
+
+.symbol-reference-item {
+    padding: 0.65rem;
+
+    background: #faf8f5;
+    border-radius: 8px;
+
+    font-size: 0.86rem;
+    overflow-wrap: anywhere;
+}
+
+/* Предпросмотр */
+
+#preview-dialog {
+    max-width: calc(100vw - 24px);
+    border-radius: 14px;
+
+    box-shadow: 0 12px 40px
+        rgba(0, 0, 0, 0.15);
+}
+
+/* Управление с клавиатуры */
+
+.editor-btn:focus-visible,
+.symbol-btn:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+}
+
+/* Адаптивность редактора */
+
+@media (max-width: 600px) {
+
+    #pattern-editor {
+        padding: 0.9rem;
+    }
+
+    .editor-tools,
+    .editor-transform,
+    .editor-zoom {
+        padding: 0.6rem;
+        gap: 0.4rem;
+    }
+
+    #pattern-editor .editor-btn {
+        font-size: 0.8rem;
+        padding: 0.45rem 0.65rem;
+        min-height: 44px;
+    }
+
+    #pattern-editor .symbol-btn {
+        width: 46px;
+        min-width: 46px;
+        min-height: 46px;
+    }
+
+    #canvas-container {
+        height: 55vh;
+    }
+
+    .editor-status {
+        font-size: 0.78rem;
+    }
+
+    .editor-actions .btn {
+        flex: 1 1 100%;
+    }
+
+    #preview-dialog {
+        padding: 0.85rem;
+    }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .editor-btn,
+    .symbol-btn {
+        transition: none;
+    }
+
+}

@@ -1,0 +1,400 @@
+{% extends 'patterns/base.html' %}
+
+{% block title %}Галерея схем{% endblock %}
+
+{% block content %}
+
+{% if not user.is_authenticated %}
+
+    <section class="card gallery-welcome">
+
+        <div class="gallery-welcome-content">
+
+            <h1>Создавайте схемы для вязания</h1>
+
+            <p>
+
+                Создавайте собственные схемы для спиц
+                и крючка, сохраняйте любимые узоры
+                и делитесь своими работами.
+
+            </p>
+
+            <div class="gallery-welcome-actions">
+
+                <a href="{% url 'register' %}"
+                   class="btn">
+                    Зарегистрироваться
+                </a>
+
+                <a href="{% url 'login' %}"
+                   class="btn btn-secondary">
+                    Войти
+                </a>
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <h2 class="gallery-heading">
+        Галерея схем
+    </h2>
+
+{% else %}
+
+    <h1 class="gallery-heading">
+        Галерея схем
+    </h1>
+
+{% endif %}
+
+<!-- Поиск и фильтры -->
+
+<div class="card gallery-filters">
+
+    <form
+        method="get"
+        action="{% url 'pattern_list' %}"
+        class="gallery-filter-form"
+    >
+
+        <div class="gallery-search-field">
+
+            <label for="gallery-search">
+                Поиск по названию
+            </label>
+
+            <input
+                type="text"
+                id="gallery-search"
+                name="q"
+                value="{{ query }}"
+                placeholder="Введите название схемы"
+                maxlength="200"
+            >
+
+        </div>
+
+        <div class="gallery-filter-fields">
+
+            <!-- Техника -->
+
+            <div class="gallery-filter-field">
+
+                <label for="gallery-technique">
+                    Техника
+                </label>
+
+                <select
+                    name="technique"
+                    id="gallery-technique"
+                >
+
+                    <option value="">
+                        Не выбрана
+                    </option>
+
+                    {% for value, label in technique_choices %}
+
+                        <option
+                            value="{{ value }}"
+                            {% if technique == value %}selected{% endif %}
+                        >
+                            {{ label }}
+                        </option>
+
+                    {% endfor %}
+
+                </select>
+
+            </div>
+
+            <!-- Тип изделия -->
+
+            <div class="gallery-filter-field">
+
+                <label for="gallery-product-type">
+                    Тип изделия
+                </label>
+
+                <select
+                    name="product_type"
+                    id="gallery-product-type"
+                >
+
+                    <option value="">
+                        Все изделия
+                    </option>
+
+                    {% for value, label in product_type_choices %}
+
+                        <option
+                            value="{{ value }}"
+                            {% if product_type == value %}selected{% endif %}
+                        >
+                            {{ label }}
+                        </option>
+
+                    {% endfor %}
+
+                </select>
+
+            </div>
+
+            <!-- Автор -->
+
+            <div class="gallery-filter-field">
+
+                <label for="gallery-author">
+                    Автор
+                </label>
+
+                <select
+                    name="author"
+                    id="gallery-author"
+                >
+
+                    <option value="">
+                        Все авторы
+                    </option>
+
+                    {% for author in authors %}
+
+                        <option
+                            value="{{ author.pk }}"
+                            {% if selected_author == author.pk %}selected{% endif %}
+                        >
+                            {{ author.username }}
+                        </option>
+
+                    {% endfor %}
+
+                </select>
+
+            </div>
+
+            <!-- Сортировка -->
+
+            <div class="gallery-filter-field">
+
+                <label for="gallery-sort">
+                    Сортировка
+                </label>
+
+                <select
+                    name="sort"
+                    id="gallery-sort"
+                >
+
+                    <option
+                        value="new"
+                        {% if sort == 'new' %}selected{% endif %}
+                    >
+                        Сначала новые
+                    </option>
+
+                    <option
+                        value="old"
+                        {% if sort == 'old' %}selected{% endif %}
+                    >
+                        Сначала старые
+                    </option>
+
+                    <option
+                        value="likes"
+                        {% if sort == 'likes' %}selected{% endif %}
+                    >
+                        По лайкам
+                    </option>
+
+                    <option
+                        value="views"
+                        {% if sort == 'views' %}selected{% endif %}
+                    >
+                        По просмотрам
+                    </option>
+
+                </select>
+
+            </div>
+
+        </div>
+
+        <div class="gallery-filter-actions">
+
+            <button type="submit" class="btn">
+                Найти
+            </button>
+
+            <a
+                href="{% url 'pattern_list' %}"
+                class="btn btn-secondary"
+            >
+                Сбросить
+            </a>
+
+        </div>
+
+    </form>
+
+</div>
+
+<!-- Количество найденных схем -->
+
+<p class="gallery-results-count">
+    Найдено схем: {{ page_obj.paginator.count }}
+</p>
+
+<!-- Галерея -->
+
+<div class="gallery-patterns-grid">
+
+    {% for pattern in page_obj %}
+
+        <article class="card gallery-pattern-card">
+
+            <a href="{% url 'pattern_detail' pattern.pk %}">
+
+                {% if pattern.preview_image %}
+
+                    <img
+                        src="{% url 'pattern_preview' pattern.pk %}"
+                        alt="{{ pattern.title }}"
+                        class="gallery-pattern-preview"
+                        loading="lazy"
+                    >
+
+                {% else %}
+
+                    <div class="gallery-preview-placeholder">
+                        Нет превью
+                    </div>
+
+                {% endif %}
+
+            </a>
+
+            <h3>
+
+                <a href="{% url 'pattern_detail' pattern.pk %}">
+                    {{ pattern.title }}
+                </a>
+
+            </h3>
+
+            <p class="gallery-pattern-meta">
+
+                {{ pattern.get_technique_display }} ·
+                {{ pattern.get_product_type_display }}
+
+            </p>
+
+            <p class="gallery-pattern-author">
+
+                Автор:
+
+                {% if pattern.author.is_active %}
+
+                    <a
+                        href="{% url 'author_profile' pattern.author.pk %}"
+                        class="author-link"
+                    >
+                        {{ pattern.author.username }}
+                    </a>
+
+                {% else %}
+
+                    {{ pattern.author.username }}
+
+                {% endif %}
+
+            </p>
+
+            <div class="gallery-pattern-stats">
+
+                <span>
+                    ♥ {{ pattern.likes_count }}
+                </span>
+
+                <span>
+                    👁 {{ pattern.views_count }}
+                </span>
+
+            </div>
+
+        </article>
+
+    {% empty %}
+
+        <div class="card gallery-empty">
+
+            {% if has_filters %}
+
+                <h3>Схемы не найдены</h3>
+
+                <p>
+                    Попробуйте изменить поисковый запрос
+                    или параметры фильтрации.
+                </p>
+
+                <a
+                    href="{% url 'pattern_list' %}"
+                    class="btn btn-secondary"
+                >
+                    Сбросить фильтры
+                </a>
+
+            {% else %}
+
+                <p>Пока нет опубликованных схем.</p>
+
+            {% endif %}
+
+        </div>
+
+    {% endfor %}
+
+</div>
+
+<!-- Пагинация -->
+
+{% if page_obj.has_other_pages %}
+
+    <div class="gallery-pagination">
+
+        {% if page_obj.has_previous %}
+
+            <a
+                href="{% querystring page=page_obj.previous_page_number %}"
+                class="btn btn-secondary"
+            >
+                Назад
+            </a>
+
+        {% endif %}
+
+        <span>
+
+            Страница {{ page_obj.number }}
+            из {{ page_obj.paginator.num_pages }}
+
+        </span>
+
+        {% if page_obj.has_next %}
+
+            <a
+                href="{% querystring page=page_obj.next_page_number %}"
+                class="btn btn-secondary"
+            >
+                Вперёд
+            </a>
+
+        {% endif %}
+
+    </div>
+
+{% endif %}
+
+{% endblock %}

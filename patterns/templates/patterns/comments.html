@@ -1,0 +1,192 @@
+<section class="card comments-section" id="comments">
+
+    <h2 class="comments-heading">
+        Комментарии
+        <span class="comments-count">
+            {{ comments_page.paginator.count }}
+        </span>
+    </h2>
+
+    {% if user.is_authenticated %}
+
+        <form
+            method="post"
+            action="{% url 'comment_create' pattern.pk %}"
+            class="comment-form"
+        >
+
+            {% csrf_token %}
+
+            <label for="{{ comment_form.text.id_for_label }}">
+                Оставить комментарий
+            </label>
+
+            {{ comment_form.text }}
+
+            {{ comment_form.text.errors }}
+
+            <div class="comment-form-bottom">
+
+                <span class="comment-hint">
+                    До 1000 символов
+                </span>
+
+                <button type="submit" class="btn">
+                    Отправить
+                </button>
+
+            </div>
+
+        </form>
+
+    {% else %}
+
+        <div class="comments-login">
+
+            <a href="{% url 'login' %}?next={% url 'pattern_detail' pattern.pk %}%23comments">
+                Войдите
+            </a>,
+
+            чтобы оставить комментарий.
+
+        </div>
+
+    {% endif %}
+
+    <div class="comments-list">
+
+        {% for comment in comments_page %}
+
+            <article
+                class="comment-item"
+                id="comment-{{ comment.pk }}"
+            >
+
+                <div class="comment-avatar" aria-hidden="true">
+                    {{ comment.user.username|first|upper }}
+                </div>
+
+                <div class="comment-content">
+
+                    <div class="comment-header">
+
+                        <div class="comment-author">
+
+                            {% if comment.user.is_active %}
+
+                                <a
+                                    href="{% url 'author_profile' comment.user.pk %}"
+                                    class="author-link"
+                                >
+                                    {{ comment.user.username }}
+                                </a>
+
+                            {% else %}
+
+                                {{ comment.user.username }}
+
+                            {% endif %}
+
+                            {% if comment.user == pattern.author %}
+                                <span class="comment-author-badge">
+                                    Автор схемы
+                                </span>
+                            {% endif %}
+
+                        </div>
+
+                        <span class="comment-date">
+                            {{ comment.created_at|date:"d.m.Y H:i" }}
+                        </span>
+
+                    </div>
+
+                    <div class="comment-text">
+                        {{ comment.text|linebreaksbr }}
+                    </div>
+
+                    {% if comment.edited_at %}
+
+                        <p class="comment-edited">
+                            Изменено
+                            {{ comment.edited_at|date:"d.m.Y H:i" }}
+                        </p>
+
+                    {% endif %}
+
+                    {% if user == comment.user %}
+
+                        <div class="comment-actions">
+
+                            <a
+                                href="{% url 'comment_edit' comment.pk %}"
+                                class="comment-edit-link"
+                            >
+                                Редактировать
+                            </a>
+
+                            <a
+                                href="{% url 'comment_delete' comment.pk %}"
+                                class="comment-delete-link"
+                            >
+                                Удалить
+                            </a>
+
+                        </div>
+
+                    {% endif %}
+
+                </div>
+
+            </article>
+
+        {% empty %}
+
+            <div class="comments-empty">
+                Пока нет комментариев.
+                {% if user.is_authenticated %}
+                    Станьте первым, кто оставит комментарий.
+                {% endif %}
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+    {% if comments_page.has_other_pages %}
+
+        <div class="comments-pagination">
+
+            {% if comments_page.has_previous %}
+
+                <a
+                    href="?comments_page={{ comments_page.previous_page_number }}#comments"
+                    class="btn btn-secondary"
+                >
+                    Назад
+                </a>
+
+            {% endif %}
+
+            <span>
+                {{ comments_page.number }}
+                из
+                {{ comments_page.paginator.num_pages }}
+            </span>
+
+            {% if comments_page.has_next %}
+
+                <a
+                    href="?comments_page={{ comments_page.next_page_number }}#comments"
+                    class="btn btn-secondary"
+                >
+                    Вперёд
+                </a>
+
+            {% endif %}
+
+        </div>
+
+    {% endif %}
+
+</section>

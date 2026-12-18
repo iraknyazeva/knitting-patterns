@@ -1,0 +1,37 @@
+
+{% extends 'patterns/base.html' %}
+
+{% block title %}Удалить схему{% endblock %}
+
+{% block content %}
+<div class="card confirm-card">
+
+    <h1>Удалить схему?</h1>
+
+    <p style="margin: 1rem 0;">
+        Вы действительно хотите удалить схему
+        «{{ pattern.title }}»?
+    </p>
+
+    <p style="color: var(--text-muted); margin-bottom: 1.5rem;">
+        Схема, её изображение, лайки и комментарии будут
+        удалены. Схема также исчезнет из избранного
+        других пользователей. Восстановить её будет невозможно.
+    </p>
+
+    <form method="post" class="form-actions">
+        {% csrf_token %}
+
+        <button type="submit"
+                class="btn btn-danger">
+            Удалить схему
+        </button>
+
+        <a href="{% url 'pattern_detail' pattern.pk %}"
+           class="btn btn-secondary">
+            Отмена
+        </a>
+    </form>
+
+</div>
+{% endblock %}
